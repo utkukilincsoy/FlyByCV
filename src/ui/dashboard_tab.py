@@ -5,12 +5,22 @@ Salt okuma bir sekme -- açılışta ve "Yenile"ye basınca kendi kısa ömürl�
 çıkmadığı için (kural 8 kapsamı dışı) arka plan işçisi gerekmiyor -- diğer sekmelerin
 `JobWorker`'ından farklı olarak.
 """
+from pathlib import Path
 from typing import Optional
 
-from PySide6.QtWidgets import QGroupBox, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QFileDialog,
+    QGroupBox,
+    QLabel,
+    QMessageBox,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 from sqlalchemy.engine import Engine
 
 from src.core.db import get_session
+from src.ui.export_data import EXPORT_PERSONAL_DATA_WARNING, default_export_path, write_history_csv
 from src.ui.dashboard_data import (
     EMPTY_STATE_TEXT,
     format_company_lines,
@@ -41,6 +51,9 @@ class DashboardTab(QWidget):
         self._refresh_button = QPushButton("Yenile", self)
         self._refresh_button.clicked.connect(self.reload)
 
+        self._export_button = QPushButton("Dışa aktar (CSV)", self)
+        self._export_button.clicked.connect(self.export_csv)
+
         self._empty_label = QLabel(EMPTY_STATE_TEXT, self)
         self._empty_label.setWordWrap(True)
 
@@ -51,6 +64,7 @@ class DashboardTab(QWidget):
 
         layout = QVBoxLayout(self)
         layout.addWidget(self._refresh_button)
+        layout.addWidget(self._export_button)
         layout.addWidget(self._empty_label)
         layout.addWidget(self._companies_box)
         layout.addWidget(self._status_box)
@@ -76,3 +90,19 @@ class DashboardTab(QWidget):
         self._status_label.setText("\n".join(format_status_lines(stats)))
         self._reply_label.setText("\n".join(format_reply_lines(stats)))
         self._funnel_label.setText("\n".join(format_funnel_lines(funnel)))
+
+    def export_csv(self) -> None:
+        """Başvuru geçmişini kullanıcının seçtiği dosyaya CSV olarak yazar (salt okunur)."""
+        QMessageBox.warning(self, "Kişisel veri uyarısı", EXPORT_PERSONAL_DATA_WARNING)
+        filename, _ = QFileDialog.getSaveFileName(
+            self, "Başvuru geçmişini dışa aktar", str(default_export_path()), "CSV (*.csv)"
+        )
+        if not filename:
+            return
+        try:
+            with get_session(self._engine) as session:
+                count = write_history_csv(session, Path(filename))
+        except OSError as exc:
+            QMessageBox.critical(self, "Dışa aktar", f"Dosya yazılamadı: {exc}")
+            return
+        QMessageBox.information(self, "Dışa aktar", f"{count} başvuru dışa aktarıldı.")

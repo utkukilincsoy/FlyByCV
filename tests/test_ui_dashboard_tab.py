@@ -47,3 +47,8 @@ def test_dashboard_tab_reload_button_refreshes_stats(qtbot, engine, pdf_path):
     qtbot.mouseClick(tab._refresh_button, Qt.LeftButton)
 
     assert not tab._empty_label.isVisible()
+
+
+def test_dashboard_export_button_exists(qtbot, engine):
+    tab = _make_tab(qtbot, engine)
+    assert tab._export_button.text() == "Dışa aktar (CSV)"
