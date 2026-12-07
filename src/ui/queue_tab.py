@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
     QComboBox,
+    QLineEdit,
     QHBoxLayout,
     QLabel,
     QMessageBox,
@@ -86,12 +87,17 @@ class QueueTab(QWidget):
         for label, value in STATUS_FILTER_CHOICES:
             self._filter_box.addItem(label, value)
 
+        self._search_edit = QLineEdit(self)
+        self._search_edit.setPlaceholderText("Şirket, alan adı veya e-posta ara…")
+        self._search_edit.setClearButtonEnabled(True)
+
         self._refresh_button = QPushButton("Yenile", self)
         set_icon(self._refresh_button, "refresh")
         self._refresh_button.clicked.connect(self.reload)
 
         top_row = QHBoxLayout()
         top_row.addWidget(self._filter_box)
+        top_row.addWidget(self._search_edit)
         top_row.addWidget(self._refresh_button)
         top_row.addStretch(1)
 
@@ -144,6 +150,7 @@ class QueueTab(QWidget):
         self._model = QueueTableModel(self)
         self._proxy = QueueStatusProxy(self)
         self._proxy.setSourceModel(self._model)
+        self._search_edit.textChanged.connect(self._on_search_changed)
 
         self._empty_label = QLabel(QUEUE_EMPTY_TEXT, self)
         self._empty_label.setWordWrap(True)
@@ -264,6 +271,9 @@ class QueueTab(QWidget):
 
     def _on_filter_changed(self, index: int) -> None:
         self._proxy.set_status_filter(self._filter_box.itemData(index))
+
+    def _on_search_changed(self, text: str) -> None:
+        self._proxy.set_text_filter(text)
 
     # -- onayla / reddet / kurtarma (kısa ömürlü oturum, GUI iş parçacığı) --------------
 

@@ -29,7 +29,7 @@ from src.core.models import (
     utcnow,
 )
 from src.core.blocklist import blocked_domains, company_domains
-from src.core.text import format_duration_tr
+from src.core.text import fold_turkish, format_duration_tr
 from src.core.timeutil import to_istanbul
 from src.sender.queue import DEFAULT_QUEUE_STATUSES
 from src.sender.rate_limiter import SendWindow
@@ -246,6 +246,21 @@ def is_followup_due(row: ApplicationRow, *, now: datetime, days: int = FOLLOWUP_
         and not row.bounced
         and not row.company_blocked
     )
+
+
+def matches_text(row: ApplicationRow, text: str) -> bool:
+    """Şirket adı / alan adı / e-posta içinde büyük-küçük harfe duyarsız arama (salt okunur).
+
+    Boş arama her satırı kabul eder. `casefold` ile birlikte `fold_turkish` da denenir ki
+    "İŞ" / "ış" ve ASCII yazılmış Türkçe karakterler ("sirket") de eşleşsin.
+    """
+    needle = text.strip()
+    if not needle:
+        return True
+    haystack = " ".join((row.company_name, row.domain, row.email or ""))
+    if needle.casefold() in haystack.casefold():
+        return True
+    return fold_turkish(needle) in fold_turkish(haystack)
 
 
 def matches_status(row: ApplicationRow, choice: str, *, now: Optional[datetime] = None) -> bool:

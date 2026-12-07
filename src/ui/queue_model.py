@@ -16,6 +16,7 @@ from src.ui.queue_data import (
     cell_text,
     is_person_address,
     matches_status,
+    matches_text,
     row_tooltip,
 )
 
@@ -89,6 +90,11 @@ class QueueStatusProxy(QSortFilterProxyModel):
     def __init__(self, parent: Optional[QObject] = None) -> None:
         super().__init__(parent)
         self._status_filter = FILTER_ACTIVE
+        self._text_filter = ""
+
+    def set_text_filter(self, text: str) -> None:
+        self._text_filter = text
+        self.invalidate()
 
     def set_status_filter(self, choice: str) -> None:
         self._status_filter = choice
@@ -98,4 +104,5 @@ class QueueStatusProxy(QSortFilterProxyModel):
         model = self.sourceModel()
         if model is None:
             return True
-        return matches_status(model.row_at(source_row), self._status_filter)
+        row = model.row_at(source_row)
+        return matches_status(row, self._status_filter) and matches_text(row, self._text_filter)

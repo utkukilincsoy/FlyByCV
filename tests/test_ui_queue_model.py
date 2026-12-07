@@ -119,3 +119,30 @@ def test_preview_panel_shows_person_warning_only_for_person_address(qtbot):
     assert panel._person_warning_label.isVisible()
     panel.show_row(_row(email_is_role=True), identity_email="me@x.com", test_mode=True)
     assert not panel._person_warning_label.isVisible()
+
+
+def test_matches_text_is_case_insensitive_and_turkish_safe():
+    from src.ui.queue_data import matches_text
+
+    row = _row(company_name="İŞ Çözümleri", domain="isco.com", email="Kariyer@IsCo.com")
+    assert matches_text(row, "")
+    assert matches_text(row, "iş çöz")
+    assert matches_text(row, "ISCO")
+    assert matches_text(row, "kariyer@")
+    assert matches_text(row, "cozumleri")
+    assert not matches_text(row, "başka")
+    assert not matches_text(_row(email=None), "@")
+
+
+def test_proxy_text_filter_hides_non_matching_rows(qtbot):
+    model = QueueTableModel()
+    model.set_rows([_row(id=1, company_name="Acme", domain="acme.com"),
+                    _row(id=2, company_name="Beta", domain="beta.com", email=None)])
+    proxy = QueueStatusProxy()
+    proxy.setSourceModel(model)
+    proxy.set_status_filter(FILTER_ALL)
+    assert proxy.rowCount() == 2
+    proxy.set_text_filter("BETA")
+    assert proxy.rowCount() == 1
+    proxy.set_text_filter("")
+    assert proxy.rowCount() == 2

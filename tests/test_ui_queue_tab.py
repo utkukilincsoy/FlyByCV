@@ -274,3 +274,17 @@ def test_queue_tab_guard_running_blocks_and_warns_while_autopilot_active(
     tab.set_autopilot_active(True)
 
     assert tab._guard_running() is True
+
+
+def test_queue_tab_search_box_filters_rows(qtbot, engine, tmp_path, pdf_path):
+    with get_session(engine) as session:
+        build_application_row(session, domain="acme.com", cv_pdf_path=pdf_path)
+        build_application_row(session, domain="beta.com", cv_pdf_path=pdf_path)
+        session.commit()
+
+    tab = _make_tab(qtbot, engine, tmp_path)
+    assert tab._proxy.rowCount() == 2
+    tab._search_edit.setText("ACME")
+    assert tab._proxy.rowCount() == 1
+    tab._search_edit.clear()
+    assert tab._proxy.rowCount() == 2
