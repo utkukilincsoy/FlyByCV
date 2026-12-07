@@ -5,8 +5,12 @@ Türkçe metne çevirir; sekme (`src/ui/autopilot_tab.py`) yalnızca bu metinler
 `format_log_line`, `src/ui/queue_data.py::format_log_line` ile AYNI imza/üslupla (saf biçim,
 Qt yok) -- iki sekme de aynı desende ("[HH:MM:SS] sembol mesaj") canlı log tutuyor.
 """
+from dataclasses import dataclass
 from datetime import datetime
+from pathlib import Path
 from typing import Optional
+
+from sqlmodel import Session, select
 
 from src.autopilot.runner import (
     STAGE_CRAWL,
@@ -22,6 +26,9 @@ from src.autopilot.runner import (
     AutopilotStats,
     SourcePreview,
 )
+from src.core.legal import has_consent
+from src.core.models import Company
+from src.core.settings import KEY_AUTOPILOT_CITY, KEY_SENDER_EMAIL, KEY_TEST_MODE, get_setting
 from src.company_finder.places_cost import PlacesCostEstimate
 from src.ui.settings_data import SOURCE_LABELS_TR
 
@@ -206,3 +213,55 @@ def remaining_today(stats: AutopilotStats) -> int:
 def format_real_send_confirm_text(stats: AutopilotStats) -> str:
     """Test modu KAPALIYKEN "Başlat"a basınca çıkan TEK onay kutusunun metni."""
     return f"GERÇEK GÖNDERİM: bugün en fazla {remaining_today(stats)} mail gidecek. Devam?"
+
+
+@dataclass(frozen=True)
+class ReadinessItem:
+    """Otopilot hazırlık listesinde tek satır: ne kontrol edildi, tamam mı, değilse ipucu."""
+
+    key: str
+    label: str
+    ok: bool
+    hint: str  # ok False iken gösterilecek kısa "Düzelt" ipucu
+
+
+def build_readiness_items(session: Session, profile_path: Path) -> list[ReadinessItem]:
+    """Otopilot'a basmadan önce neyin hazır olduğunu SALT OKUNUR raporlar (kapıları değiştirmez).
+
+    Test modu "açık" = güvenli = tamam; kapalıysa gerçek gönderim olacağı hatırlatılır.
+    """
+    # Keyring'e dokunmamak için (sekme 5 sn'de bir tazelenir) `build_source_preview` KULLANILMAZ:
+    # meslek+şehir seçili ya da veritabanında en az bir şirket varsa kaynak vardır; ikisi de
+    # yoksa Otopilot yine de teknokent listesine düşer ama kullanıcıya seçim yapması söylenir.
+    has_source = bool(get_setting(session, KEY_AUTOPILOT_CITY)) or (
+        session.exec(select(Company.id).limit(1)).first() is not None
+    )
+    return [
+        ReadinessItem(
+            "consent", "KVKK bilgilendirmesi onaylandı", has_consent(session),
+            "Düzelt: uygulamayı yeniden açıp KVKK bilgilendirmesini onaylayın.",
+        ),
+        ReadinessItem(
+            "mail", "Mail hesabı ayarlandı", bool(get_setting(session, KEY_SENDER_EMAIL)),
+            "Düzelt: Ayarlar sekmesinden gönderen mail hesabını girin.",
+        ),
+        ReadinessItem(
+            "profile", "Profil / CV hazır", Path(profile_path).is_file(),
+            "Düzelt: CV'nizi içe aktarıp profil dosyasını oluşturun.",
+        ),
+        ReadinessItem(
+            "source", "En az bir şirket kaynağı var", has_source,
+            "Düzelt: Ayarlar'dan meslek ve şehir seçin ya da Şirketler sekmesinden CSV içe aktarın.",
+        ),
+        ReadinessItem(
+            "test_mode", "Test modu açık (mailler size gider)", bool(get_setting(session, KEY_TEST_MODE)),
+            "Bilgi: test modu kapalı, mailler GERÇEK alıcılara gidecek.",
+        ),
+    ]
+
+
+def format_readiness_lines(items: list[ReadinessItem]) -> str:
+    """Her satır "✔ etiket" ya da "✘ etiket — ipucu"."""
+    return "\n".join(
+        f"✔ {item.label}" if item.ok else f"✘ {item.label} — {item.hint}" for item in items
+    )

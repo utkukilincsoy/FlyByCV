@@ -138,3 +138,29 @@ def test_format_real_send_confirm_text_includes_remaining_count():
     text = format_real_send_confirm_text(_stats(sent_today=3, daily_limit=20))
 
     assert text == "GERÇEK GÖNDERİM: bugün en fazla 17 mail gidecek. Devam?"
+
+
+def test_build_readiness_items_reports_missing_and_ok(session, tmp_path):
+    from src.core.legal import record_consent
+    from src.core.settings import KEY_AUTOPILOT_CITY, KEY_SENDER_EMAIL, KEY_TEST_MODE, set_setting
+    from src.ui.autopilot_data import build_readiness_items, format_readiness_lines
+
+    missing = tmp_path / "yok.json"
+    items = {i.key: i for i in build_readiness_items(session, missing)}
+    assert not items["consent"].ok and not items["mail"].ok and not items["profile"].ok
+    assert not items["source"].ok  # şehir seçilmemiş, şirket yok
+    assert items["test_mode"].ok  # varsayılan: test modu açık
+    assert "Düzelt" in format_readiness_lines(list(items.values()))
+
+    record_consent(session)
+    set_setting(session, KEY_SENDER_EMAIL, "ben@example.com")
+    set_setting(session, KEY_TEST_MODE, False)
+    session.commit()
+    present = tmp_path / "profil.json"
+    present.write_text("{}")
+    items = {i.key: i for i in build_readiness_items(session, present)}
+    assert items["consent"].ok and items["mail"].ok and items["profile"].ok
+    set_setting(session, KEY_AUTOPILOT_CITY, "istanbul")
+    session.commit()
+    assert {i.key: i for i in build_readiness_items(session, present)}["source"].ok
+    assert not items["test_mode"].ok

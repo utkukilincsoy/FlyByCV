@@ -42,7 +42,9 @@ from src.ui.autopilot_data import (
     REAL_SEND_CONFIRM_TITLE,
     STAT_TITLES,
     TEST_MODE_BANNER_TEXT,
+    build_readiness_items,
     format_log_line,
+    format_readiness_lines,
     format_real_send_confirm_text,
     format_source_preview,
     format_stage_text,
@@ -139,6 +141,9 @@ class AutopilotTab(QWidget):
         self._stop_reason_label = QLabel(DEFAULT_STOP_REASON_TEXT, self)
         self._stop_reason_label.setWordWrap(True)
 
+        self._readiness_label = QLabel(self)
+        self._readiness_label.setStyleSheet(_PREVIEW_STYLE)
+
         self._log_view = QPlainTextEdit(self)
         self._log_view.setReadOnly(True)
         self._log_view.setMaximumBlockCount(_LOG_MAX_BLOCK_COUNT)
@@ -146,6 +151,7 @@ class AutopilotTab(QWidget):
         layout = QVBoxLayout(self)
         layout.addWidget(self._test_mode_banner)
         layout.addLayout(button_row)
+        layout.addWidget(self._readiness_label)
         layout.addWidget(self._source_preview_label)
         layout.addLayout(stats_grid)
         layout.addWidget(self._stop_reason_label)
@@ -165,7 +171,9 @@ class AutopilotTab(QWidget):
         with get_session(self._engine) as session:
             test_mode = bool(get_setting(session, KEY_TEST_MODE))
             stats = load_autopilot_stats(session)
+            readiness = build_readiness_items(session, self._profile_path)
 
+        self._readiness_label.setText(format_readiness_lines(readiness))
         self._test_mode_banner.setVisible(test_mode)
         for label, value in zip(self._stat_value_labels, format_stat_values(stats)):
             label.setText(value)
