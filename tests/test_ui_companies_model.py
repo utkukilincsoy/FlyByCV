@@ -90,3 +90,15 @@ def test_search_proxy_matches_domain_and_email(qtbot):
 
     proxy.set_search_text("kariyer@acme.com")
     assert proxy.rowCount() == 1
+
+
+def test_proxy_filter_key_hides_non_matching_rows(qtbot):
+    from src.ui.companies_model import CompanySearchProxy, CompanyTableModel
+
+    model = CompanyTableModel()
+    model.set_rows([_row(id=1, email=None), _row(id=2, email="info@a.com")])
+    proxy = CompanySearchProxy()
+    proxy.setSourceModel(model)
+    assert proxy.rowCount() == 2
+    proxy.set_filter_key("no_email")
+    assert proxy.rowCount() == 1

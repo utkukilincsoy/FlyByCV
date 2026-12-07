@@ -243,3 +243,22 @@ def test_use_email_does_not_commit(session, monkeypatch):
     use_email(session, company, "kariyer@acme.com")
 
     assert commit_calls == []
+
+
+def test_matches_filter_options():
+    from src.core.models import STATUS_SENT
+    from src.ui.company_data import (
+        FILTER_ALL, FILTER_NO_EMAIL, FILTER_NOT_PREPARED, FILTER_PERSON_ADDRESS,
+        FILTER_SENT, matches_filter,
+    )
+
+    no_email = _row(email=None, email_is_role=None, application_status=None)
+    person = _row(email="ahmet.yilmaz@x.com", email_is_role=False, application_status="queued")
+    role = _row(email="info@x.com", email_is_role=True, application_status=STATUS_SENT)
+
+    assert all(matches_filter(r, FILTER_ALL) for r in (no_email, person, role))
+    assert [matches_filter(r, FILTER_NO_EMAIL) for r in (no_email, person, role)] == [True, False, False]
+    assert [matches_filter(r, FILTER_PERSON_ADDRESS) for r in (no_email, person, role)] == [False, True, False]
+    assert [matches_filter(r, FILTER_NOT_PREPARED) for r in (no_email, person, role)] == [True, False, False]
+    assert [matches_filter(r, FILTER_SENT) for r in (no_email, person, role)] == [False, False, True]
+    assert matches_filter(role, "bilinmeyen")

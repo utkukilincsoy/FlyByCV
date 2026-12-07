@@ -194,6 +194,35 @@ def matches_search(row: CompanyRow, query: str) -> bool:
     return fold_turkish(query).strip() in search_text(row)
 
 
+FILTER_ALL = "all"
+FILTER_NO_EMAIL = "no_email"
+FILTER_PERSON_ADDRESS = "person_address"
+FILTER_NOT_PREPARED = "not_prepared"
+FILTER_SENT = "sent"
+
+#: Süzgeç açılır kutusu: (anahtar, Türkçe etiket); ilk eleman varsayılan ("Tümü").
+FILTER_OPTIONS: tuple[tuple[str, str], ...] = (
+    (FILTER_ALL, "Tümü"),
+    (FILTER_NO_EMAIL, "E-postası yok"),
+    (FILTER_PERSON_ADDRESS, "Kişi adresi"),
+    (FILTER_NOT_PREPARED, "Hazırlanmadı"),
+    (FILTER_SENT, "Gönderildi"),
+)
+
+
+def matches_filter(row: CompanyRow, filter_key: str) -> bool:
+    """Salt okunur görünüm süzgeci; bilinmeyen anahtar her satırı gösterir."""
+    if filter_key == FILTER_NO_EMAIL:
+        return not row.email
+    if filter_key == FILTER_PERSON_ADDRESS:
+        return bool(row.email) and row.email_is_role is False
+    if filter_key == FILTER_NOT_PREPARED:
+        return row.application_status is None
+    if filter_key == FILTER_SENT:
+        return row.application_status == STATUS_SENT
+    return True
+
+
 WARN_NOT_ROLE_ADDRESS = (
     "Bu adres kişi adı gibi görünüyor (kariyer@/info@ gibi bir rol adresi değil). "
     "Bu şirkete OTOMATİK gönderim yapılmaz; yalnızca onay kuyruğunda onaylarsanız gönderilir. "

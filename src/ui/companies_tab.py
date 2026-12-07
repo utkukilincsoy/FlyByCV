@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
     QLabel,
+    QComboBox,
     QLineEdit,
     QMessageBox,
     QPushButton,
@@ -32,7 +33,7 @@ from src.cv_builder.own_cv import has_own_cv
 from src.cv_builder.profile_loader import load_profile
 from src.ui.empty_state import COMPANIES_EMPTY_TEXT, should_show_empty_hint
 from src.ui.companies_model import CompanySearchProxy, CompanyTableModel
-from src.ui.company_data import ids_missing_email, ids_ready_for_application, load_company_rows
+from src.ui.company_data import FILTER_OPTIONS, ids_missing_email, ids_ready_for_application, load_company_rows
 from src.ui.dialogs import AddCompanyDialog, CompanyDetailDialog, ImportReportDialog
 from src.ui.icons import get_icon, set_icon
 from src.ui.jobs import BuildJobResult, EnrichJobResult, ImportJobResult, build_job, enrich_job, import_job
@@ -57,6 +58,11 @@ class CompaniesTab(QWidget):
         self._search_box.setPlaceholderText("Ara: şirket adı, alan adı veya e-posta")
         self._search_box.addAction(get_icon("search"), QLineEdit.LeadingPosition)
         self._search_box.textChanged.connect(self._on_search_changed)
+
+        self._filter_box = QComboBox(self)
+        for key, label in FILTER_OPTIONS:
+            self._filter_box.addItem(label, key)
+        self._filter_box.currentIndexChanged.connect(self._on_filter_changed)
 
         self._add_button = QPushButton("Şirket ekle", self)
         set_icon(self._add_button, "add")
@@ -101,7 +107,10 @@ class CompaniesTab(QWidget):
         self._table.doubleClicked.connect(self._on_row_double_clicked)
 
         layout = QVBoxLayout(self)
-        layout.addWidget(self._search_box)
+        search_row = QHBoxLayout()
+        search_row.addWidget(self._search_box, 1)
+        search_row.addWidget(self._filter_box)
+        layout.addLayout(search_row)
         layout.addLayout(button_row)
         layout.addWidget(self._empty_label)
         layout.addWidget(self._table)
@@ -202,6 +211,9 @@ class CompaniesTab(QWidget):
 
     def _on_search_changed(self, text: str) -> None:
         self._proxy.set_search_text(text)
+
+    def _on_filter_changed(self, _index: int) -> None:
+        self._proxy.set_filter_key(self._filter_box.currentData())
 
     def _on_add_company(self) -> None:
         dialog = AddCompanyDialog(self)

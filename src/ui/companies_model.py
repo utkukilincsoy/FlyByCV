@@ -3,7 +3,15 @@ from typing import Optional, Sequence
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, QObject, QSortFilterProxyModel, Qt
 
-from src.ui.company_data import COLUMN_TITLES, CompanyRow, cell_text, matches_search, role_tooltip
+from src.ui.company_data import (
+    COLUMN_TITLES,
+    FILTER_ALL,
+    CompanyRow,
+    cell_text,
+    matches_filter,
+    matches_search,
+    role_tooltip,
+)
 
 
 class CompanyTableModel(QAbstractTableModel):
@@ -61,6 +69,11 @@ class CompanySearchProxy(QSortFilterProxyModel):
     def __init__(self, parent: Optional[QObject] = None) -> None:
         super().__init__(parent)
         self._query = ""
+        self._filter_key = FILTER_ALL
+
+    def set_filter_key(self, filter_key: str) -> None:
+        self._filter_key = filter_key
+        self.invalidate()
 
     def set_search_text(self, text: str) -> None:
         self._query = text
@@ -72,4 +85,5 @@ class CompanySearchProxy(QSortFilterProxyModel):
         model = self.sourceModel()
         if model is None:
             return True
-        return matches_search(model.row_at(source_row), self._query)
+        row = model.row_at(source_row)
+        return matches_search(row, self._query) and matches_filter(row, self._filter_key)
