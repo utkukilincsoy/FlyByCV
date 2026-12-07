@@ -10,7 +10,7 @@ fonksiyonun döndürdüğü uyarıları sırayla `QMessageBox` ile sorar.
 """
 import logging
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Optional
 
 from sqlmodel import Session, select
@@ -22,9 +22,13 @@ from src.core.models import (
     STATUS_REJECTED,
     STATUS_SENDING,
     STATUS_SENT,
+    REPLY_BOUNCE,
     Application,
     Company,
+    EmailReply,
+    utcnow,
 )
+from src.core.blocklist import blocked_domains, company_domains
 from src.core.text import format_duration_tr
 from src.core.timeutil import to_istanbul
 from src.sender.queue import DEFAULT_QUEUE_STATUSES
@@ -65,9 +69,19 @@ class ApplicationRow:
     created_at: datetime
     sent_at: Optional[datetime]
     error: Optional[str]
+    #: Takip süzgeci için, mevcut ilişkilerden türetilir (şema değişmez).
+    has_real_reply: bool = False  # bounce DIŞINDA en az bir cevap geldi mi
+    bounced: bool = False  # `Application.bounced_at` dolu mu
+    company_blocked: bool = False  # şirketin alan adı engelli mi
 
 
-def to_application_row(application: Application, company: Company) -> ApplicationRow:
+def to_application_row(
+    application: Application,
+    company: Company,
+    *,
+    has_real_reply: bool = False,
+    company_blocked: bool = False,
+) -> ApplicationRow:
     """Bir `Application` + `Company` ORM çiftini değişmez `ApplicationRow` kopyasına çevirir."""
     return ApplicationRow(
         id=application.id,
@@ -86,7 +100,16 @@ def to_application_row(application: Application, company: Company) -> Applicatio
         created_at=application.created_at,
         sent_at=application.sent_at,
         error=application.error,
+        has_real_reply=has_real_reply,
+        bounced=application.bounced_at is not None,
+        company_blocked=company_blocked,
     )
+
+
+def _replied_application_ids(session: Session) -> set[int]:
+    """Bounce DIŞI en az bir cevabı olan başvuruların id'leri."""
+    statement = select(EmailReply.application_id).where(EmailReply.category != REPLY_BOUNCE)
+    return set(session.exec(statement))
 
 
 def load_application_rows(session: Session) -> list[ApplicationRow]:
@@ -101,7 +124,17 @@ def load_application_rows(session: Session) -> list[ApplicationRow]:
         .join(Company, Application.company_id == Company.id)
         .order_by(Application.created_at, Application.id)
     )
-    return [to_application_row(application, company) for application, company in session.exec(statement)]
+    replied = _replied_application_ids(session)
+    blocked = blocked_domains(session)
+    return [
+        to_application_row(
+            application,
+            company,
+            has_real_reply=application.id in replied,
+            company_blocked=bool(company_domains(company) & blocked),
+        )
+        for application, company in session.exec(statement)
+    ]
 
 
 def load_application_row(session: Session, application_id: int) -> Optional[ApplicationRow]:
@@ -109,7 +142,13 @@ def load_application_row(session: Session, application_id: int) -> Optional[Appl
     application = session.get(Application, application_id)
     if application is None:
         return None
-    return to_application_row(application, application.company)
+    company = application.company
+    return to_application_row(
+        application,
+        company,
+        has_real_reply=application.id in _replied_application_ids(session),
+        company_blocked=bool(company_domains(company) & blocked_domains(session)),
+    )
 
 
 #: Tablo sütun başlıkları, `cell_text`'teki sütun indeksleriyle aynı sırada.
@@ -169,10 +208,14 @@ SENDING_WARNING_TEXT = (
 #: (kullanıcı onayı) "Aktif kuyruk" -- `DEFAULT_QUEUE_STATUSES` ile aynı üç durum.
 FILTER_ACTIVE = "active"
 FILTER_ALL = "all"
+FILTER_FOLLOWUP = "followup"
+#: "Takip edilecekler": gönderilmesinin üzerinden bu kadar gün geçmiş olmalı.
+FOLLOWUP_AFTER_DAYS = 10
 
 STATUS_FILTER_CHOICES: tuple[tuple[str, str], ...] = (
     ("Aktif kuyruk", FILTER_ACTIVE),
     ("Hepsi", FILTER_ALL),
+    ("Takip edilecekler", FILTER_FOLLOWUP),
     (STATUS_LABELS_TR[STATUS_QUEUED], STATUS_QUEUED),
     (STATUS_LABELS_TR[STATUS_APPROVED], STATUS_APPROVED),
     (STATUS_LABELS_TR[STATUS_SENDING], STATUS_SENDING),
@@ -182,8 +225,26 @@ STATUS_FILTER_CHOICES: tuple[tuple[str, str], ...] = (
 )
 
 
-def matches_status(row: ApplicationRow, choice: str) -> bool:
+def is_followup_due(row: ApplicationRow, *, now: datetime, days: int = FOLLOWUP_AFTER_DAYS) -> bool:
+    """Gönderilmiş, `days` günden eski, bounce dışı cevabı yok, bounce olmamış, engelli değil.
+
+    SALT OKUNUR bir görünüm ölçütüdür: hiçbir gönderim/onay/durum değişikliği yapmaz.
+    `now` ve `sent_at` aynı türde (naive UTC) olmalıdır.
+    """
+    return (
+        row.status == STATUS_SENT
+        and row.sent_at is not None
+        and row.sent_at < now - timedelta(days=days)
+        and not row.has_real_reply
+        and not row.bounced
+        and not row.company_blocked
+    )
+
+
+def matches_status(row: ApplicationRow, choice: str, *, now: Optional[datetime] = None) -> bool:
     """`choice`, `STATUS_FILTER_CHOICES`'teki bir filtre değeri olmalı."""
+    if choice == FILTER_FOLLOWUP:
+        return is_followup_due(row, now=now if now is not None else utcnow())
     if choice == FILTER_ALL:
         return True
     if choice == FILTER_ACTIVE:

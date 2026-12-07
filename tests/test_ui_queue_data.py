@@ -305,3 +305,47 @@ def test_format_run_summary_no_interrupted_domain_has_no_recovery_text():
     summary = format_run_summary(run)
 
     assert "işaretle" not in summary
+
+
+def test_followup_filter_rules_with_fixed_clock():
+    from src.core.models import STATUS_QUEUED, STATUS_SENT
+    from src.ui.queue_data import FILTER_FOLLOWUP, is_followup_due, matches_status
+
+    now = datetime(2026, 3, 20, 12, 0)
+    old = datetime(2026, 3, 1, 9, 0)
+    ok = _row(status=STATUS_SENT, sent_at=old)
+    assert is_followup_due(ok, now=now)
+    assert matches_status(ok, FILTER_FOLLOWUP, now=now)
+    assert not is_followup_due(_row(status=STATUS_SENT, sent_at=datetime(2026, 3, 15)), now=now)
+    assert not is_followup_due(_row(status=STATUS_QUEUED, sent_at=old), now=now)
+    assert not is_followup_due(_row(status=STATUS_SENT, sent_at=None), now=now)
+    assert not is_followup_due(ok_with(ok, has_real_reply=True), now=now)
+    assert not is_followup_due(ok_with(ok, bounced=True), now=now)
+    assert not is_followup_due(ok_with(ok, company_blocked=True), now=now)
+
+
+def ok_with(row, **changes):
+    return dataclasses.replace(row, **changes)
+
+
+def test_load_application_rows_derives_followup_flags(session, pdf_path):
+    from src.core.models import REPLY_BOUNCE, REPLY_PENDING, STATUS_SENT, EmailReply
+    from src.core.blocklist import block_domain
+    from src.core.models import Application
+
+    build_application_row(session, domain="acme.com", cv_pdf_path=pdf_path)
+    session.commit()
+    base = load_application_rows(session)
+    assert all(not r.has_real_reply and not r.bounced and not r.company_blocked for r in base)
+    application = session.get(Application, base[0].id)
+    session.add(EmailReply(application_id=application.id, from_addr="a@b.com", category=REPLY_BOUNCE,
+                           classified_by="rule", message_id="<1@x>"))
+    session.commit()
+    assert not load_application_rows(session)[0].has_real_reply
+    session.add(EmailReply(application_id=application.id, from_addr="a@b.com", category=REPLY_PENDING,
+                           classified_by="rule", message_id="<2@x>"))
+    session.commit()
+    assert load_application_rows(session)[0].has_real_reply
+    block_domain(session, application.company.domain)
+    session.commit()
+    assert load_application_rows(session)[0].company_blocked
