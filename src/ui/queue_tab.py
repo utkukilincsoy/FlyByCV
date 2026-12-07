@@ -45,6 +45,7 @@ from src.sender.queue import approve_application, list_queue, mark_queued, mark_
 from src.sender.rate_limiter import can_send_now
 from src.sender.smtp_sender import resolve_identity
 from src.sender.worker import EVENT_FAILED, EVENT_SENT
+from src.ui.empty_state import QUEUE_EMPTY_TEXT, should_show_empty_hint
 from src.ui.icons import set_icon
 from src.ui.jobs import QueueRunJobResult, SendJobResult, queue_run_job, send_one_job
 from src.ui.queue_data import (
@@ -144,6 +145,9 @@ class QueueTab(QWidget):
         self._proxy = QueueStatusProxy(self)
         self._proxy.setSourceModel(self._model)
 
+        self._empty_label = QLabel(QUEUE_EMPTY_TEXT, self)
+        self._empty_label.setWordWrap(True)
+
         self._table = QTableView(self)
         self._table.setModel(self._proxy)
         self._table.setSelectionBehavior(QAbstractItemView.SelectRows)
@@ -173,6 +177,7 @@ class QueueTab(QWidget):
         layout.addLayout(top_row)
         layout.addLayout(button_row)
         layout.addLayout(run_row)
+        layout.addWidget(self._empty_label)
         layout.addWidget(outer_splitter)
 
         # Filtre değişikliği bağlantısı, tüm seçenekler eklendikten SONRA kurulur ki `addItem`
@@ -186,6 +191,7 @@ class QueueTab(QWidget):
         with get_session(self._engine) as session:
             rows = load_application_rows(session)
         self._model.set_rows(rows)
+        self._empty_label.setVisible(should_show_empty_hint(self._model.rowCount()))
         self._update_buttons(self._selected_row())
         self._refresh_preview(self._selected_row())
 

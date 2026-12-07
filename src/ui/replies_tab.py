@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
     QHBoxLayout,
+    QLabel,
     QMessageBox,
     QPushButton,
     QSplitter,
@@ -37,6 +38,7 @@ from src.core.db import get_session
 from src.core.models import EmailReply, utcnow
 from src.core.settings import KEY_INBOX_CHECK_MINUTES, get_setting
 from src.cv_builder.profile_loader import MasterProfile, load_profile
+from src.ui.empty_state import REPLIES_EMPTY_TEXT, should_show_empty_hint
 from src.ui.jobs import CheckInboxJobResult, check_inbox_job
 from src.ui.icons import set_icon
 from src.ui.replies_data import (
@@ -103,6 +105,9 @@ class RepliesTab(QWidget):
         self._proxy = ReplyCategoryProxy(self)
         self._proxy.setSourceModel(self._model)
 
+        self._empty_label = QLabel(REPLIES_EMPTY_TEXT, self)
+        self._empty_label.setWordWrap(True)
+
         self._table = QTableView(self)
         self._table.setModel(self._proxy)
         self._table.setSelectionBehavior(QAbstractItemView.SelectRows)
@@ -123,6 +128,7 @@ class RepliesTab(QWidget):
 
         layout = QVBoxLayout(self)
         layout.addLayout(top_row)
+        layout.addWidget(self._empty_label)
         layout.addWidget(splitter)
 
         # Filtre değişikliği bağlantısı, tüm seçenekler eklendikten SONRA kurulur ki `addItem`
@@ -141,6 +147,7 @@ class RepliesTab(QWidget):
         with get_session(self._engine) as session:
             rows = load_reply_rows(session)
         self._model.set_rows(rows)
+        self._empty_label.setVisible(should_show_empty_hint(self._model.rowCount()))
         self._refresh_preview(self._selected_row())
 
     def cancel_running_worker(self) -> None:
