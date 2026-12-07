@@ -14,6 +14,9 @@ from src.ui.jobs import CancelToken, Progress
 
 logger = logging.getLogger(__name__)
 
+#: Kullanıcıya gösterilen genel hata cümlesi; ayrıntı yalnızca log dosyasındadır.
+UNEXPECTED_ERROR_TEXT = "Beklenmeyen bir hata oluştu. Ayrıntılar log dosyasında."
+
 
 class JobWorker(QThread):
     """Herhangi bir işi (`src/ui/jobs.py`) arka planda çalıştırır.
@@ -44,9 +47,9 @@ class JobWorker(QThread):
     def run(self) -> None:
         try:
             result = self._job(on_progress=self._emit_progress, token=self._token)
-        except Exception as exc:
+        except Exception:
             logger.exception("Arka plan işi beklenmeyen şekilde başarısız oldu")
-            self.failed.emit(f"Beklenmeyen hata: {exc}")
+            self.failed.emit(UNEXPECTED_ERROR_TEXT)
         else:
             self.finished_ok.emit(result)
 
@@ -83,9 +86,9 @@ class QueueWorker(QThread):
             result = self._job(
                 on_event=self.event.emit, on_countdown=self.countdown.emit, token=self._token
             )
-        except Exception as exc:
+        except Exception:
             logger.exception("Gönderim turu beklenmeyen şekilde başarısız oldu")
-            self.failed.emit(f"Beklenmeyen hata: {exc}")
+            self.failed.emit(UNEXPECTED_ERROR_TEXT)
         else:
             self.finished_ok.emit(result)
 

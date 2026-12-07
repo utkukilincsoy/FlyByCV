@@ -32,7 +32,8 @@ def test_job_worker_emits_failed_on_exception(qtbot):
     with qtbot.waitSignal(worker.failed, timeout=2000) as blocker:
         worker.start()
 
-    assert "beklenmeyen hata" in blocker.args[0]
+    assert "Beklenmeyen bir hata oluştu" in blocker.args[0]
+    assert "RuntimeError" not in blocker.args[0]
 
 
 def test_job_worker_cancel_is_observed_by_running_job(qtbot):
@@ -52,3 +53,24 @@ def test_job_worker_cancel_is_observed_by_running_job(qtbot):
         worker.cancel()
 
     assert blocker.args == ["iptal edildi"]
+
+
+def test_failed_signal_hides_raw_exception_text(qtbot):
+    from src.ui.workers import UNEXPECTED_ERROR_TEXT, QueueWorker
+
+    def job(*, on_progress, token):
+        raise RuntimeError("gizli-sızıntı-C:\\Users\\x")
+
+    worker = JobWorker(job)
+    with qtbot.waitSignal(worker.failed, timeout=2000) as blocker:
+        worker.start()
+    assert blocker.args == [UNEXPECTED_ERROR_TEXT]
+    assert "gizli" not in blocker.args[0]
+
+    def qjob(*, on_event, on_countdown, token):
+        raise ValueError("ham-hata")
+
+    qworker = QueueWorker(qjob)
+    with qtbot.waitSignal(qworker.failed, timeout=2000) as blocker:
+        qworker.start()
+    assert blocker.args == [UNEXPECTED_ERROR_TEXT]
