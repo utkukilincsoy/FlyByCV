@@ -156,3 +156,34 @@ def test_stop_button_click_deactivate_confirmed_clears_pause(qtbot, engine, sess
 
     assert get_setting(session, KEY_SENDING_PAUSED) is False
     assert strip._stop_button.text() == STOP_BUTTON_ACTIVATE_TEXT
+
+
+def test_format_progress_text_known_and_unknown_next_send():
+    from datetime import datetime
+
+    from src.autopilot.runner import AutopilotStats
+    from src.ui.status_strip import (
+        NEXT_SEND_UNKNOWN_TEXT,
+        PROGRESS_UNKNOWN_TEXT,
+        format_progress_text,
+    )
+
+    base = dict(
+        companies_found=0, companies_with_email=0, role_address_count=0,
+        person_address_count=0, sent_today=3, daily_limit=10, queued_count=0,
+        next_send_reason=None,
+    )
+    known = AutopilotStats(next_send_at=datetime(2026, 1, 1, 14, 5), **base)
+    assert format_progress_text(known) == "Bugün 3/10 gönderildi · sıradaki 14:05"
+    unknown = AutopilotStats(next_send_at=None, **base)
+    assert NEXT_SEND_UNKNOWN_TEXT in format_progress_text(unknown)
+    assert format_progress_text(None) == PROGRESS_UNKNOWN_TEXT
+
+
+def test_read_progress_text_is_read_only(session):
+    from datetime import datetime
+
+    from src.ui.status_strip import read_progress_text
+
+    text = read_progress_text(session, clock=lambda: datetime(2026, 1, 5, 11, 0))
+    assert text.startswith("Bugün 0/")

@@ -11,14 +11,17 @@ Türkçe metnini yazar.
 """
 import logging
 from dataclasses import dataclass
-from typing import Optional
+from datetime import datetime
+from typing import Callable, Optional
 
 from PySide6.QtCore import QTimer, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QMessageBox, QPushButton, QWidget
 from sqlalchemy.engine import Engine
 from sqlmodel import Session
 
+from src.autopilot.runner import AutopilotStats, load_autopilot_stats
 from src.core.db import get_session
+from src.core.timeutil import now_istanbul
 from src.core.settings import (
     KEY_PAUSE_REASON,
     KEY_SEND_MODE,
@@ -72,6 +75,28 @@ def read_status(session: Session) -> StatusInfo:
         send_mode=get_setting(session, KEY_SEND_MODE),
         sending_paused=bool(get_setting(session, KEY_SENDING_PAUSED)),
     )
+
+
+PROGRESS_UNKNOWN_TEXT = "Bugün gönderim bilgisi okunamadı"
+NEXT_SEND_UNKNOWN_TEXT = "sıradaki zaman belli değil"
+
+
+def format_progress_text(stats: Optional[AutopilotStats]) -> str:
+    """"Bugün X/Y gönderildi · sıradaki HH:MM"; sıradaki zaman bilinmiyorsa Türkçe yedek metin."""
+    if stats is None:
+        return PROGRESS_UNKNOWN_TEXT
+    nxt = stats.next_send_at.strftime("%H:%M") if stats.next_send_at else NEXT_SEND_UNKNOWN_TEXT
+    prefix = "" if stats.next_send_at is None else "sıradaki "
+    return f"Bugün {stats.sent_today}/{stats.daily_limit} gönderildi · {prefix}{nxt}"
+
+
+def read_progress_text(session: Session, *, clock: Callable[[], datetime] = now_istanbul) -> str:
+    """Salt okunur: `load_autopilot_stats` yalnızca okur, hiçbir şey yazmaz/göndermez."""
+    try:
+        return format_progress_text(load_autopilot_stats(session, clock=clock))
+    except Exception:
+        logger.warning("Günlük gönderim özeti okunamadı", exc_info=True)
+        return PROGRESS_UNKNOWN_TEXT
 
 
 # Not: bu yardımcıların adı bilinçli olarak "test_" ile BAŞLAMIYOR (format_test_mode_text,
@@ -131,12 +156,14 @@ class StatusStrip(QWidget):
         self._test_mode_label = QLabel(self)
         self._send_mode_label = QLabel(self)
         self._paused_label = QLabel(self)
+        self._progress_label = QLabel(self)
         self._stop_button = QPushButton(self)
         self._stop_button.clicked.connect(self._on_stop_button_clicked)
 
         layout = QHBoxLayout(self)
         layout.addWidget(self._test_mode_label, 1)
         layout.addWidget(self._send_mode_label)
+        layout.addWidget(self._progress_label)
         layout.addWidget(self._paused_label)
         layout.addWidget(self._stop_button)
 
@@ -156,10 +183,12 @@ class StatusStrip(QWidget):
         try:
             with get_session(self._engine) as session:
                 info = read_status(session)
+                progress = read_progress_text(session)
         except Exception:
             logger.warning("Durum şeridi ayarları okunamadı", exc_info=True)
             return
 
+        self._progress_label.setText(progress)
         self._test_mode_label.setText(format_test_mode_text(info))
         self._test_mode_label.setStyleSheet(format_test_mode_style(info))
         self._send_mode_label.setText(format_send_mode_text(info))
