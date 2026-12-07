@@ -191,7 +191,7 @@ def process_queue(
         account = load_account(identity, connection=resolve_mail_connection(session))
         if account is None:
             result.stop_reason = (
-                "Mail uygulama şifresi kayıtlı değil (python scripts/set_mail_password.py)"
+                "Mail uygulama şifresi kayıtlı değil (Ayarlar → Mail hesabı'ndan şifreni gir)"
             )
             return result
 
@@ -226,7 +226,7 @@ def process_queue(
             if application is None:
                 result.stop_reason = (
                     "gönderilecek onaylanmış başvuru kalmadı (onaylamak için: "
-                    "python scripts/queue_cli.py approve <alan adı>)"
+                    "Onay Kuyruğu sekmesinden başvuruyu onayla)"
                     if resolved_mode == MODE_MANUAL
                     else (
                         "gönderilecek uygun başvuru kalmadı; kuyrukta bekleyenler kişi "

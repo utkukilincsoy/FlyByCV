@@ -403,7 +403,7 @@ def _run_preflight_check(
     if account is None:
         return (
             "Otopilot başlatılamadı — Mail uygulama şifresi kayıtlı değil "
-            "(python scripts/set_mail_password.py)"
+            "(Ayarlar → Mail hesabı'ndan şifreni gir)"
         )
     if not discovery_sources and not _has_any_company(session):
         return (

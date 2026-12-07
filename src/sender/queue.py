@@ -44,7 +44,7 @@ def _immutable_reason(status: str) -> str:
     if status == STATUS_SENDING:
         return (
             "bu başvurunun gönderimi şu anda sürüyor (durumu belirsiz), onay durumu "
-            "değiştirilemez — bkz. python scripts/queue_cli.py list"
+            "değiştirilemez — Onay Kuyruğu sekmesine bak"
         )
     return "bu başvuru zaten gönderilmiş, onay durumu değiştirilemez"
 

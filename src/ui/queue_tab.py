@@ -380,8 +380,8 @@ class QueueTab(QWidget):
             QMessageBox.critical(
                 self,
                 "Şifre kayıtlı değil",
-                "Mail uygulama şifresi kayıtlı değil. Kaydetmek için: "
-                "python scripts/set_mail_password.py",
+                "Mail uygulama şifresi kayıtlı değil. "
+                "Ayarlar → Mail hesabı'ndan şifreni gir.",
             )
             return
         if result.blocked_reason:
@@ -549,8 +549,8 @@ class QueueTab(QWidget):
             QMessageBox.critical(
                 self,
                 "Şifre kayıtlı değil",
-                "Mail uygulama şifresi kayıtlı değil. Kaydetmek için: "
-                "python scripts/set_mail_password.py",
+                "Mail uygulama şifresi kayıtlı değil. "
+                "Ayarlar → Mail hesabı'ndan şifreni gir.",
             )
             return
         if result.blocked_reason:

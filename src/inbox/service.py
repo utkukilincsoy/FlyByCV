@@ -176,7 +176,7 @@ def check_inbox(session: Session, profile: MasterProfile) -> InboxCheckResult:
     account = load_account(identity, connection=resolve_mail_connection(session))
     if account is None:
         return InboxCheckResult(
-            error="Mail uygulama şifresi kayıtlı değil (python scripts/set_mail_password.py)"
+            error="Mail uygulama şifresi kayıtlı değil (Ayarlar → Mail hesabı'ndan şifreni gir)"
         )
 
     result = InboxCheckResult()
