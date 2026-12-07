@@ -421,3 +421,58 @@ def test_auto_tick_connection_error_does_not_show_dialog(qtbot, engine, session,
     qtbot.waitUntil(lambda: tab._worker is None, timeout=2000)
 
     assert boxes == []
+
+
+# ---------------------------------------------------------------------------
+# Aşama önerisi (item 8): öneri saf fonksiyondan gelir, yalnızca onayla yazılır
+# ---------------------------------------------------------------------------
+
+
+def _reply_row_for(category: str, current_stage=None):
+    from src.ui.replies_data import ReplyRow
+
+    return ReplyRow(
+        id=1, application_id=1, company_name="A", domain="a.com", from_addr="x@a.com",
+        subject=None, received_at=datetime(2026, 1, 1), category=category,
+        classified_by="keyword", auto_category=category, body_preview=None, matched_by=None,
+        current_stage=current_stage,
+    )
+
+
+def test_suggest_stage_only_for_interview_category():
+    from src.ui.replies_data import suggest_stage
+    from src.ui.stage_data import STAGE_INTERVIEW
+
+    assert suggest_stage(_reply_row_for(REPLY_INTERVIEW)) == STAGE_INTERVIEW
+    assert suggest_stage(_reply_row_for(REPLY_INTERVIEW, STAGE_INTERVIEW)) is None
+    assert suggest_stage(_reply_row_for(REPLY_PENDING)) is None
+    assert suggest_stage(_reply_row_for(REPLY_BOUNCE)) is None
+
+
+def test_stage_suggestion_is_shown_and_accepting_sets_only_stage(qtbot, engine, pdf_path):
+    from src.core.models import Application, STATUS_QUEUED
+
+    with get_session(engine) as session:
+        application, _ = build_application_row(session, domain="acme.com", cv_pdf_path=pdf_path)
+        build_email_reply(
+            session, application_id=application.id, message_id="<i@acme.com>",
+            category=REPLY_INTERVIEW,
+        )
+        session.commit()
+        application_id = application.id
+
+    tab = _make_tab(qtbot, engine)
+    tab._table.selectRow(0)
+    preview = tab._preview
+    assert preview._stage_suggestion_label.text() == "Aşamayı 'Görüşme planlandı' yap?"
+    assert not preview._stage_suggestion_label.isHidden()
+
+    # Önerinin görünmesi hiçbir şey yazmaz.
+    with get_session(engine) as session:
+        assert session.get(Application, application_id).stage is None
+
+    preview._accept_stage_button.click()
+    with get_session(engine) as session:
+        app = session.get(Application, application_id)
+        assert app.stage == "interview_planned"
+        assert app.status == STATUS_QUEUED and app.sent_at is None

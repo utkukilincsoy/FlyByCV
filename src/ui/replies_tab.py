@@ -53,6 +53,7 @@ from src.ui.replies_data import (
 )
 from src.ui.replies_model import ReplyCategoryProxy, ReplyTableModel
 from src.ui.replies_preview import ReplyPreviewPanel
+from src.ui.stage_data import set_application_stage
 from src.ui.workers import JobWorker, run_with_progress
 
 logger = logging.getLogger(__name__)
@@ -117,6 +118,7 @@ class RepliesTab(QWidget):
 
         self._preview = ReplyPreviewPanel(self)
         self._preview.category_corrected.connect(self._on_category_corrected)
+        self._preview.stage_suggestion_accepted.connect(self._on_stage_suggestion_accepted)
         self._preview.block_requested.connect(self._on_block_requested)
         self._preview.unblock_requested.connect(self._on_unblock_requested)
 
@@ -201,6 +203,14 @@ class RepliesTab(QWidget):
                 return
             session.commit()
 
+        self.reload()
+
+    def _on_stage_suggestion_accepted(self, application_id: int, stage: str) -> None:
+        """Önerilen aşamayı yalnızca `Application.stage`'e yazar (durum/gönderime dokunmaz)."""
+        with get_session(self._engine) as session:
+            saved = set_application_stage(session, application_id, stage)
+        if not saved:
+            QMessageBox.warning(self, "Bulunamadı", "Bu başvuru artık mevcut değil.")
         self.reload()
 
     # -- elle engelle / engeli kaldır (Adım 10.8b, kısa ömürlü oturum, GUI iş parçacığı) -------

@@ -25,7 +25,9 @@ from src.ui.replies_data import (
     format_classification_line,
     format_matched_by_line,
     format_received_line,
+    suggest_stage,
 )
+from src.ui.stage_data import STAGE_LABELS_TR
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +44,8 @@ class ReplyPreviewPanel(QWidget):
     #: reply_id -- cevabın şirketini engelle / engeli kaldır (Adım 10.8b); kaydetmek çağıranın işi.
     block_requested = Signal(int)
     unblock_requested = Signal(int)
+    #: (application_id, önerilen aşama) -- kullanıcı öneriyi kabul etti; yalnızca `Application.stage`.
+    stage_suggestion_accepted = Signal(int, str)
 
     def __init__(self, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
@@ -90,6 +94,14 @@ class ReplyPreviewPanel(QWidget):
         block_row.addWidget(self._unblock_button)
         block_row.addStretch(1)
 
+        self._stage_suggestion_label = QLabel(self)
+        self._stage_suggestion_label.setWordWrap(True)
+        self._accept_stage_button = QPushButton("Evet, uygula", self)
+        self._accept_stage_button.clicked.connect(self._on_accept_stage)
+        suggestion_row = QHBoxLayout()
+        suggestion_row.addWidget(self._stage_suggestion_label, 1)
+        suggestion_row.addWidget(self._accept_stage_button)
+
         layout = QVBoxLayout(self)
         layout.addWidget(self._company_label)
         layout.addWidget(self._from_label)
@@ -99,17 +111,20 @@ class ReplyPreviewPanel(QWidget):
         layout.addWidget(self._matched_by_label)
         layout.addWidget(self._classification_label)
         layout.addLayout(correction_row)
+        layout.addLayout(suggestion_row)
         layout.addWidget(self._blocked_label)
         layout.addLayout(block_row)
         layout.addWidget(QLabel("Mail gövdesi (ilk ~1000 karakter):", self))
         layout.addWidget(self._body_view, 1)
 
         self._current_reply_id: Optional[int] = None
+        self._suggestion: Optional[tuple[int, str]] = None
         self.clear()
 
     def clear(self) -> None:
         """Seçim yokken (veya seçim kaldırıldığında) gösterilecek boş durum."""
         self._current_reply_id = None
+        self._set_suggestion(None, None)
         self._company_label.setText(NO_SELECTION_TEXT)
         self._from_label.setText("")
         self._subject_label.setText("—")
@@ -139,9 +154,27 @@ class ReplyPreviewPanel(QWidget):
         index = self._category_combo.findData(row.category)
         self._category_combo.setCurrentIndex(max(index, 0))
 
+        self._set_suggestion(row.application_id, suggest_stage(row))
+
         self._blocked_label.setText(BLOCKED_TEXT if row.blocked else NOT_BLOCKED_TEXT)
         self._block_button.setEnabled(not row.blocked)
         self._unblock_button.setEnabled(row.blocked)
+
+    def _set_suggestion(self, application_id: Optional[int], stage: Optional[str]) -> None:
+        if application_id is None or stage is None:
+            self._suggestion = None
+            self._stage_suggestion_label.setText("")
+            self._stage_suggestion_label.hide()
+            self._accept_stage_button.hide()
+            return
+        self._suggestion = (application_id, stage)
+        self._stage_suggestion_label.setText(f"Aşamayı '{STAGE_LABELS_TR[stage]}' yap?")
+        self._stage_suggestion_label.show()
+        self._accept_stage_button.show()
+
+    def _on_accept_stage(self) -> None:
+        if self._suggestion is not None:
+            self.stage_suggestion_accepted.emit(*self._suggestion)
 
     def _on_block(self) -> None:
         if self._current_reply_id is not None:

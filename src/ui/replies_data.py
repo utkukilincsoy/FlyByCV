@@ -22,6 +22,7 @@ from src.core.models import (
     BLOCK_REASON_OPT_OUT,
     CLASSIFIED_BY_USER,
     REPLY_CATEGORIES_ALL,
+    REPLY_INTERVIEW,
     REPLY_OPT_OUT,
     Application,
     Company,
@@ -31,6 +32,7 @@ from src.core.models import (
 from src.core.timeutil import to_istanbul
 from src.inbox.categories import CLASSIFIED_BY_LABELS_TR, REPLY_LABELS_TR
 from src.inbox.service import InboxCheckResult
+from src.ui.stage_data import STAGE_INTERVIEW
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +55,24 @@ class ReplyRow:
     matched_by: Optional[str]
     #: Şirketin alan adı (ya da e-postasının alan adı) engelli listesinde mi (Adım 10.8b)?
     blocked: bool = False
+    #: Başvurunun mevcut takip aşaması (`Application.stage`); salt bilgi.
+    current_stage: Optional[str] = None
+
+
+#: Cevap kategorisi -> önerilecek aşama. YALNIZCA öneri: otomatik yazılmaz, kullanıcı onaylar.
+SUGGESTED_STAGE_BY_CATEGORY: dict[str, str] = {REPLY_INTERVIEW: STAGE_INTERVIEW}
+
+
+def suggest_stage(row: ReplyRow) -> Optional[str]:
+    """Cevabın (kural tabanlı) kategorisine göre önerilecek aşama; öneri yoksa None.
+
+    Görüşme tipi cevap ve başvuru henüz o aşamada değilse `STAGE_INTERVIEW` döner. Saf
+    fonksiyondur: hiçbir şey yazmaz, gönderime dokunmaz.
+    """
+    stage = SUGGESTED_STAGE_BY_CATEGORY.get(row.category)
+    if stage is None or row.current_stage == stage:
+        return None
+    return stage
 
 
 def to_reply_row(
@@ -76,6 +96,7 @@ def to_reply_row(
         body_preview=reply.body_preview,
         matched_by=reply.matched_by,
         blocked=bool(company_domains(company) & blocked),
+        current_stage=application.stage,
     )
 
 
