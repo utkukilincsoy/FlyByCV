@@ -19,7 +19,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QAbstractTableModel, Qt, QTimer
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
@@ -141,6 +141,10 @@ class RepliesTab(QWidget):
         self._auto_timer.setInterval(AUTO_CHECK_TICK_MS)
         self._auto_timer.timeout.connect(self._on_auto_tick)
         self._auto_timer.start()
+
+    def table_model(self) -> QAbstractTableModel:
+        """Tablonun kaynak modeli (ana pencere sekme başlığındaki sayı için)."""
+        return self._model
 
     def reload(self) -> None:
         """Tabloyu veritabanından yeniden yükler."""

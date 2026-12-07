@@ -71,7 +71,7 @@ def test_window_opens_on_the_autopilot_tab_and_the_wizard_can_send_the_user_back
     qtbot.addWidget(window)
     assert window.tab_widget.currentIndex() == AUTOPILOT_TAB_INDEX == 0
 
-    window.tab_widget.setCurrentIndex(TAB_TITLES.index("Dashboard"))
+    window.tab_widget.setCurrentIndex(TAB_TITLES.index("Özet"))
     window.settings_tab.autopilot_requested.emit()
 
     assert window.tab_widget.currentIndex() == AUTOPILOT_TAB_INDEX

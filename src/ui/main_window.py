@@ -40,6 +40,7 @@ from src.ui.replies_tab import RepliesTab
 from src.ui.restart import relaunch
 from src.ui.settings_tab import SettingsTab
 from src.ui.status_strip import StatusStrip
+from src.ui.tab_title import format_tab_title
 from src.ui.update_banner import UpdateBanner
 
 logger = logging.getLogger(__name__)
@@ -57,7 +58,7 @@ TAB_TITLES = (
     "Cevaplar",
     "Profil",
     "Ayarlar",
-    "Dashboard",
+    "Özet",
 )
 #: Ayarlar sekmesinin `tab_widget` içindeki sırası -- sekme değişiminde `confirm_leave()`'in
 #: hangi indeksten ÇIKILDIĞINI anlamak için kullanılır.
@@ -65,7 +66,7 @@ SETTINGS_TAB_INDEX = TAB_TITLES.index("Ayarlar")
 #: Profil sekmesinin sırası -- `SettingsTab` ile AYNI kirlilik/onay kalıbı (Not: Adım 10.3d).
 PROFILE_TAB_INDEX = TAB_TITLES.index("Profil")
 #: Dashboard sekmesinin sırası -- oraya her geçişte istatistikler tazelenir (bkz. `_on_tab_changed`).
-DASHBOARD_TAB_INDEX = TAB_TITLES.index("Dashboard")
+DASHBOARD_TAB_INDEX = TAB_TITLES.index("Özet")
 #: Otopilot sekmesinin sırası -- oraya her geçişte sayaçlar tazelenir (bkz. `_on_tab_changed`).
 AUTOPILOT_TAB_INDEX = TAB_TITLES.index("Otopilot")
 
@@ -131,6 +132,10 @@ class MainWindow(QMainWindow):
         self._previous_tab_index = self.tab_widget.currentIndex()
         self._changing_tab = False
         self.tab_widget.currentChanged.connect(self._on_tab_changed)
+        # Satır sayısı gösteren sekmelerin başlıkları, tablo her yenilendiğinde güncellenir.
+        for tab in (self.companies_tab, self.queue_tab, self.replies_tab):
+            tab.table_model().modelReset.connect(self._refresh_tab_titles)
+        self._refresh_tab_titles()
         self.settings_tab.autopilot_requested.connect(self._show_autopilot_tab)
 
         central = QWidget()
@@ -139,6 +144,17 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.update_banner)
         layout.addWidget(self.tab_widget)
         self.setCentralWidget(central)
+
+    def _refresh_tab_titles(self) -> None:
+        """Şirketler / Onay Kuyruğu / Cevaplar başlıklarına satır sayısını yazar (index'ler sabit)."""
+        counted = (
+            (1, self.companies_tab),
+            (2, self.queue_tab),
+            (3, self.replies_tab),
+        )
+        for index, tab in counted:
+            count = tab.table_model().rowCount()
+            self.tab_widget.setTabText(index, format_tab_title(TAB_TITLES[index], count))
 
     def start_update_check(self) -> None:
         """Açılıştaki sessiz "yeni sürüm var mı?" kontrolü (`main.py` çağırır; kurucu çağırmaz ki

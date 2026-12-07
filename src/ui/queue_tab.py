@@ -12,7 +12,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QAbstractTableModel, Qt
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -185,6 +185,10 @@ class QueueTab(QWidget):
         self._filter_box.currentIndexChanged.connect(self._on_filter_changed)
 
         self.reload()
+
+    def table_model(self) -> QAbstractTableModel:
+        """Tablonun kaynak modeli (ana pencere sekme başlığındaki sayı için)."""
+        return self._model
 
     def reload(self) -> None:
         """Tabloyu veritabanından yeniden yükler."""
