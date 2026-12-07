@@ -228,6 +228,15 @@ SETTING_LABELS_TR: dict[str, str] = {
     "update_check_enabled": "Yeni sürüm kontrolü",
 }
 
+#: Özel SMTP/IMAP alanları için kısa Türkçe ipuçları (araç ipucu olarak gösterilir).
+FIELD_HINTS_TR: dict[str, str] = {
+    "custom_smtp_host": "Mail GÖNDEREN sunucunun adresi, örn. smtp.firma.com",
+    "custom_smtp_port": "Gönderen sunucunun port numarası; genellikle 587 (STARTTLS) ya da 465 (SSL).",
+    "custom_smtp_security": "Gönderim bağlantısının şifreleme türü; çoğu sağlayıcı STARTTLS ister.",
+    "custom_imap_host": "Gelen cevapları OKUYAN sunucunun adresi, örn. imap.firma.com",
+    "custom_imap_port": "Gelen kutusu sunucusunun port numarası; genellikle 993 (SSL).",
+}
+
 #: "Mail dili" combo'sundaki Türkçe etiketler; ayar değeri her zaman "tr"/"en" kalır
 #: (`src/cv_builder/mail_template.LANGUAGES`).
 MAIL_LANGUAGE_LABELS_TR: dict[str, str] = {"tr": "Türkçe", "en": "İngilizce"}

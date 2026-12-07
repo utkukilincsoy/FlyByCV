@@ -44,7 +44,14 @@ from src.sender.worker import (
     QueueEvent,
     QueueRunResult,
 )
-from src.ui.company_data import ROLE_SYMBOLS, ROLE_WARNING_TOOLTIP, STATUS_LABELS_TR, MX_SYMBOLS
+from src.ui.company_data import (  # noqa: F401  (MX_COLUMN_HINT queue_model'e yeniden aktarılır)
+    MX_COLUMN_HINT,
+    MX_COLUMN_TITLE,
+    MX_SYMBOLS,
+    ROLE_SYMBOLS,
+    ROLE_WARNING_TOOLTIP,
+    STATUS_LABELS_TR,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -152,7 +159,7 @@ def load_application_row(session: Session, application_id: int) -> Optional[Appl
 
 
 #: Tablo sütun başlıkları, `cell_text`'teki sütun indeksleriyle aynı sırada.
-COLUMN_TITLES = ("Şirket", "E-posta", "Rol adresi", "MX", "Durum", "Oluşturulma")
+COLUMN_TITLES = ("Şirket", "E-posta", "Rol adresi", MX_COLUMN_TITLE, "Durum", "Oluşturulma")
 
 
 def cell_text(row: ApplicationRow, column: int) -> str:

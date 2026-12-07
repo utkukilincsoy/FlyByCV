@@ -5,6 +5,8 @@ from PySide6.QtCore import QAbstractTableModel, QModelIndex, QObject, QSortFilte
 
 from src.ui.company_data import (
     COLUMN_TITLES,
+    MX_COLUMN_HINT,
+    MX_COLUMN_TITLE,
     FILTER_ALL,
     CompanyRow,
     cell_text,
@@ -45,6 +47,12 @@ class CompanyTableModel(QAbstractTableModel):
     ):
         if role == Qt.DisplayRole and orientation == Qt.Horizontal:
             return COLUMN_TITLES[section]
+        if (
+            role == Qt.ToolTipRole
+            and orientation == Qt.Horizontal
+            and COLUMN_TITLES[section] == MX_COLUMN_TITLE
+        ):
+            return MX_COLUMN_HINT
         return None
 
     def data(self, index: QModelIndex, role: int = Qt.DisplayRole):

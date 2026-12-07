@@ -122,13 +122,20 @@ def ids_ready_for_application(session: Session) -> list[int]:
     return list(session.exec(query).all())
 
 
+#: MX sütununun kullanıcıya dönük başlığı ve açıklaması (teknik terim gizlenir).
+MX_COLUMN_TITLE = "Mail alıyor mu?"
+MX_COLUMN_HINT = (
+    "Şirketin alan adı e-posta alabiliyor mu? ✓ alabiliyor, ✗ alamıyor "
+    "(gönderim boşa gider), ? henüz kontrol edilmedi."
+)
+
 #: Tablo sütun başlıkları, `cell_text`'teki sütun indeksleriyle aynı sırada.
 COLUMN_TITLES = (
     "Şirket adı",
     "Alan adı",
     "E-posta",
     "Rol adresi",
-    "MX",
+    MX_COLUMN_TITLE,
     "Etiketler",
     "Kaynak",
     "Başvuru",

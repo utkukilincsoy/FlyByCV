@@ -142,7 +142,7 @@ def format_funnel_lines(funnel: FunnelStats) -> list[str]:
     return [
         f"Gönderilen: {funnel.sent}",
         f"Cevap gelen: {funnel.replied}",
-        f"Geri dönen (bounce): {funnel.bounced}",
+        f"Geri dönen (teslim edilemeyen): {funnel.bounced}",
         f"Engelli alan adı: {funnel.blocked_domains}",
         f"Son {FUNNEL_RECENT_DAYS} günde gönderilen: {funnel.sent_last_7_days}",
     ]

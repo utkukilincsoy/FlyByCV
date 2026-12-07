@@ -21,7 +21,7 @@ from src.core.mail_providers import MailProviderPreset
 from src.core.secrets import get_mail_password
 from src.sender.mail_connection import PROVIDER_CUSTOM, SECURITIES, SECURITY_SSL, SECURITY_STARTTLS
 from src.ui.jobs import SmtpLoginTestJobResult
-from src.ui.settings_data import SettingsForm, format_secret_status
+from src.ui.settings_data import FIELD_HINTS_TR, SettingsForm, format_secret_status
 from src.ui.settings_groups.common import add_key_row, hint_label, select_index_by_data
 from src.ui.settings_groups.secret_prompts import (
     delete_mail_password_with_notice,
@@ -96,6 +96,18 @@ class MailAccountGroup(QGroupBox):
         self.custom_imap_port_spin.setRange(0, 65535)
         self.custom_imap_port_spin.setSpecialValueText("(boş)")
         form.addRow("Özel IMAP portu", self.custom_imap_port_spin)
+
+        for field_name, widget in (
+            ("custom_smtp_host", self.custom_smtp_host_edit),
+            ("custom_smtp_port", self.custom_smtp_port_spin),
+            ("custom_smtp_security", self.custom_smtp_security_combo),
+            ("custom_imap_host", self.custom_imap_host_edit),
+            ("custom_imap_port", self.custom_imap_port_spin),
+        ):
+            widget.setToolTip(FIELD_HINTS_TR[field_name])
+            label = form.labelForField(widget)
+            if label is not None:
+                label.setToolTip(FIELD_HINTS_TR[field_name])
 
         #: `QFormLayout.addRow` etiket+alan çiftini iki ayrı widget olarak ekler; ikisini
         #: birden gizleyebilmek için widget listesi tutuluyor (bkz. `_update_custom_fields_visible`).

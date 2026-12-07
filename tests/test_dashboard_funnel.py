@@ -34,7 +34,7 @@ def test_format_funnel_lines() -> None:
     assert lines == [
         "Gönderilen: 5",
         "Cevap gelen: 2",
-        "Geri dönen (bounce): 1",
+        "Geri dönen (teslim edilemeyen): 1",
         "Engelli alan adı: 3",
         "Son 7 günde gönderilen: 4",
     ]
