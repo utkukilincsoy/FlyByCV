@@ -288,3 +288,19 @@ def test_queue_tab_search_box_filters_rows(qtbot, engine, tmp_path, pdf_path):
     assert tab._proxy.rowCount() == 1
     tab._search_edit.clear()
     assert tab._proxy.rowCount() == 2
+
+
+def test_queue_tab_saves_note_and_stage_without_changing_status(qtbot, engine, tmp_path, pdf_path):
+    with get_session(engine) as session:
+        build_application_row(session, domain="a.com", cv_pdf_path=pdf_path, status=STATUS_QUEUED)
+        session.commit()
+    tab = _make_tab(qtbot, engine, tmp_path)
+    tab._table.selectRow(0)
+    tab._preview._note_edit.setPlainText("arandı")
+    tab._preview._stage_combo.setCurrentIndex(2)  # Teklif
+    tab._preview._save_note_button.click()
+
+    with get_session(engine) as session:
+        app = session.exec(__import__("sqlmodel").select(Application)).one()
+        assert (app.note, app.stage, app.status) == ("arandı", "offer", STATUS_QUEUED)
+    assert tab._selected_row() is not None  # seçim korundu

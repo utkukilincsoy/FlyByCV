@@ -80,6 +80,8 @@ class ApplicationRow:
     has_real_reply: bool = False  # bounce DIŞINDA en az bir cevap geldi mi
     bounced: bool = False  # `Application.bounced_at` dolu mu
     company_blocked: bool = False  # şirketin alan adı engelli mi
+    note: Optional[str] = None  # kullanıcının takip notu (salt bilgi)
+    stage: Optional[str] = None  # kullanıcının takip aşaması (salt bilgi)
 
 
 def to_application_row(
@@ -110,6 +112,8 @@ def to_application_row(
         has_real_reply=has_real_reply,
         bounced=application.bounced_at is not None,
         company_blocked=company_blocked,
+        note=application.note,
+        stage=application.stage,
     )
 
 

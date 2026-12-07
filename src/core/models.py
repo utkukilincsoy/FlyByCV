@@ -132,6 +132,10 @@ class Application(SQLModel, table=True):
     #: çalıştırma içinde korur, bu alan çalıştırmalar arasında (Otopilot kapanıp açılsa da) korur.
     #: None = test modunda hiç gönderilmedi.
     test_sent_at: Optional[NaiveDatetime] = None
+    #: Kullanıcının kendi takip notu ve aşaması (salt bilgi; gönderim/onay/`status` bunları HİÇ
+    #: okumaz, bkz. `src/ui/stage_data.py`). None = girilmemiş.
+    note: Optional[str] = None
+    stage: Optional[str] = None
 
     company: Company = Relationship(back_populates="application")
     email_replies: list["EmailReply"] = Relationship(back_populates="application")

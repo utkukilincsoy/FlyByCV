@@ -58,6 +58,7 @@ from src.ui.queue_data import (
     load_application_rows,
     plan_send,
 )
+from src.ui.stage_data import set_application_note_stage
 from src.ui.queue_model import QueueStatusProxy, QueueTableModel
 from src.ui.queue_preview import QueuePreviewPanel
 from src.ui.workers import JobWorker, QueueWorker, run_with_progress
@@ -163,6 +164,7 @@ class QueueTab(QWidget):
         self._table.selectionModel().selectionChanged.connect(self._on_selection_changed)
 
         self._preview = QueuePreviewPanel(self)
+        self._preview.note_stage_save_requested.connect(self._on_save_note_stage)
 
         table_splitter = QSplitter(Qt.Horizontal, self)
         table_splitter.addWidget(self._table)
@@ -268,6 +270,20 @@ class QueueTab(QWidget):
         row = self._selected_row()
         self._update_buttons(row)
         self._refresh_preview(row)
+
+    def _on_save_note_stage(self, application_id: int, note: str, stage: Any) -> None:
+        """Not/aşamayı kaydeder; durum, onay ve gönderime dokunmaz (`stage_data`)."""
+        with get_session(self._engine) as session:
+            saved = set_application_note_stage(session, application_id, note, stage)
+        if not saved:
+            QMessageBox.warning(self, "Bulunamadı", "Bu başvuru artık mevcut değil.")
+        self.reload()
+        for source_row in range(self._model.rowCount()):
+            if self._model.row_at(source_row).id == application_id:
+                proxy_index = self._proxy.mapFromSource(self._model.index(source_row, 0))
+                if proxy_index.isValid():
+                    self._table.selectRow(proxy_index.row())
+                break
 
     def _on_filter_changed(self, index: int) -> None:
         self._proxy.set_status_filter(self._filter_box.itemData(index))
