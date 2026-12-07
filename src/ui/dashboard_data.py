@@ -7,6 +7,8 @@ paragraf). Bu yüzden `Application.status`/`sent_at` üzerinden sayılan her rak
 GERÇEK gönderimleri kapsıyor.
 """
 from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Optional
 
 from sqlmodel import Session, select
 
@@ -17,9 +19,12 @@ from src.core.models import (
     STATUS_REJECTED,
     STATUS_SENDING,
     STATUS_SENT,
+    REPLY_BOUNCE,
     Application,
+    BlockedDomain,
     Company,
     EmailReply,
+    utcnow,
 )
 from src.inbox.categories import REPLY_LABELS_TR
 from src.ui.company_data import STATUS_LABELS_TR
@@ -97,3 +102,47 @@ def format_status_lines(stats: DashboardStats) -> list[str]:
 
 def format_reply_lines(stats: DashboardStats) -> list[str]:
     return [f"{REPLY_LABELS_TR[category]}: {stats.reply_counts[category]}" for category in CATEGORY_ORDER]
+
+
+#: Hunide "son N gün" penceresi.
+FUNNEL_RECENT_DAYS = 7
+
+
+@dataclass(frozen=True)
+class FunnelStats:
+    """Başvuru hunisi: yalnızca mevcut verilerden, salt okunur hesaplanır (şema değişikliği yok)."""
+
+    sent: int
+    replied: int
+    bounced: int
+    blocked_domains: int
+    sent_last_7_days: int
+
+
+def load_funnel_stats(session: Session, now: Optional[datetime] = None) -> FunnelStats:
+    """Gönderilen / cevaplanan / geri dönen / engelli alan adı / son 7 gün gönderim sayıları.
+
+    "Cevaplanan": en az bir bounce OLMAYAN cevabı olan başvuru sayısı (başvuru başına bir kez).
+    """
+    cutoff = (now or utcnow()) - timedelta(days=FUNNEL_RECENT_DAYS)
+    applications = session.exec(select(Application)).all()
+    sent = [a for a in applications if a.status == STATUS_SENT]
+    replies = session.exec(select(EmailReply)).all()
+    replied_ids = {r.application_id for r in replies if r.category != REPLY_BOUNCE}
+    return FunnelStats(
+        sent=len(sent),
+        replied=len(replied_ids),
+        bounced=sum(1 for a in applications if a.bounced_at is not None),
+        blocked_domains=len(session.exec(select(BlockedDomain)).all()),
+        sent_last_7_days=sum(1 for a in sent if a.sent_at is not None and a.sent_at >= cutoff),
+    )
+
+
+def format_funnel_lines(funnel: FunnelStats) -> list[str]:
+    return [
+        f"Gönderilen: {funnel.sent}",
+        f"Cevap gelen: {funnel.replied}",
+        f"Geri dönen (bounce): {funnel.bounced}",
+        f"Engelli alan adı: {funnel.blocked_domains}",
+        f"Son {FUNNEL_RECENT_DAYS} günde gönderilen: {funnel.sent_last_7_days}",
+    ]
