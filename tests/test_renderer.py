@@ -1,3 +1,4 @@
+from pathlib import Path
 import pytest
 from pypdf import PdfReader
 
@@ -223,3 +224,11 @@ def test_invalid_tailored_cv_raises_and_writes_nothing(sample_profile, tmp_path)
     with pytest.raises(ValidationError):
         render_pdf(sample_profile, broken, out_path)
     assert not out_path.exists()
+
+
+def test_cv_template_is_ats_friendly_markup():
+    """CLAUDE.md ATS kuralları: iletişim gövdede (sayfa <header>'ı değil) ve standart
+    'Sertifika' başlığı içinde geçmeli."""
+    template = (Path(__file__).resolve().parent.parent / "templates" / "cv.html").read_text(encoding="utf-8")
+    assert "<header" not in template
+    assert "SERTİFİKA" in template

@@ -7,7 +7,7 @@
 </head>
 <body>
 
-<header class="cv-header">
+<div class="cv-header">
   <h1>{{ name }}</h1>
   <p class="contact">
     {%- for item in contacts %}
@@ -15,7 +15,7 @@
     {%- if item.href %}<a href="{{ item.href }}">{{ item.text }}</a>{% else %}{{ item.text }}{% endif -%}
     {%- endfor %}
   </p>
-</header>
+</div>
 
 {% if summary %}
 <section class="section">
@@ -84,7 +84,7 @@
 
 {% if achievements %}
 <section class="section">
-  <h2>BAŞARILAR</h2>
+  <h2>BAŞARILAR VE SERTİFİKALAR</h2>
   <ul>
     {% for achievement in achievements %}<li><span class="primary">{{ achievement.title }}</span> – {{ achievement.description }}</li>{% endfor %}
   </ul>
