@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from src.core.settings import (
+    KEY_LAST_SEEN_REPLY_ID,
     DEFAULTS,
     KEY_AUTOPILOT_QUERIES,
     KEY_BOUNCE_MIN_SAMPLE,
@@ -100,6 +101,7 @@ def test_form_keys_cover_every_setting_except_sending_paused():
     """
     exempt = {
         KEY_SENDING_PAUSED,
+        KEY_LAST_SEEN_REPLY_ID,  # uygulamanın kendi yazdığı bildirim durumu, kullanıcı düzenlemez
         KEY_INBOX_LAST_CHECK_AT,
         KEY_PLACES_REQUESTS_THIS_MONTH,
         KEY_PLACES_REQUESTS_MONTH_KEY,

@@ -6,6 +6,7 @@ from sqlmodel import select
 from src.core.db import get_session
 from src.core.models import Setting
 from src.core.settings import (
+    KEY_LAST_SEEN_REPLY_ID,
     CV_MODE_ATS,
     DEFAULT_MAIL_TEMPLATE_BODY,
     DEFAULT_MAIL_TEMPLATE_SUBJECT,
@@ -170,6 +171,7 @@ def test_defaults_cover_all_keys():
     """Varsayılan sözlüğü bilinen tüm ayarları tanımlamalı."""
     assert set(DEFAULTS) == {
         KEY_TAILORING_ENABLED,
+        KEY_LAST_SEEN_REPLY_ID,
         KEY_MAX_PROJECTS,
         KEY_LLM_PROVIDER,
         KEY_CV_MODE,

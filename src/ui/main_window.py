@@ -15,7 +15,9 @@ import logging
 from pathlib import Path
 from typing import Callable, Optional
 
-from PySide6.QtGui import QCloseEvent, QKeySequence, QShortcut
+from PySide6.QtCore import QTimer
+from PySide6.QtGui import QCloseEvent, QIcon, QKeySequence, QShortcut
+from PySide6.QtWidgets import QSystemTrayIcon
 from PySide6.QtWidgets import (
     QApplication,
     QMainWindow,
@@ -27,7 +29,7 @@ from PySide6.QtWidgets import (
 from sqlalchemy.engine import Engine
 
 from src.core.backup import BackupError, backups_dir_for, restore_backup
-from src.core.db import sqlite_file_path
+from src.core.db import get_session, sqlite_file_path
 from src.core.version import APP_NAME, __version__
 from src.sender.smtp_sender import SMTP_TIMEOUT
 from src.ui.autopilot_tab import AutopilotTab
@@ -130,6 +132,7 @@ class MainWindow(QMainWindow):
         self.settings_tab.update_available.connect(self.update_banner.show_update)
         self.settings_tab.restore_requested.connect(self._on_restore_requested)
         self.dashboard_tab.queue_requested.connect(self._show_queue_filter)
+        self._setup_reply_notifications()
         self.dashboard_tab.replies_requested.connect(self._show_replies_category)
 
         tabs: list[tuple[str, QWidget]] = [
@@ -260,6 +263,26 @@ class MainWindow(QMainWindow):
         if not relaunch():
             QMessageBox.warning(self, RESTORE_TITLE, MANUAL_RESTART_TEXT)
         QApplication.quit()
+
+    def _setup_reply_notifications(self) -> None:
+        """Her 5 dakikada yeni cevapları sayar; varsa sistem tepsisinde bildirim gösterir.
+        Tepsi kullanılamıyorsa sessizce atlanır (uygulama etkilenmez)."""
+        self._tray: Optional[QSystemTrayIcon] = None
+        if QSystemTrayIcon.isSystemTrayAvailable():
+            self._tray = QSystemTrayIcon(QIcon(), self)
+            self._tray.show()
+        self._reply_timer = QTimer(self)
+        self._reply_timer.setInterval(5 * 60 * 1000)
+        self._reply_timer.timeout.connect(self._check_new_replies)
+        self._reply_timer.start()
+
+    def _check_new_replies(self) -> None:
+        from src.ui.reply_notify import count_new_replies, format_notification
+
+        with get_session(self._engine) as session:
+            new = count_new_replies(session)
+        if new and self._tray is not None:
+            self._tray.showMessage("FlyByCV", format_notification(new))
 
     def _show_queue_filter(self, choice: str) -> None:
         """Özet kartı: Onay Kuyruğu'nu verilen süzgeçle açar (sekme geçişi `_on_tab_changed`

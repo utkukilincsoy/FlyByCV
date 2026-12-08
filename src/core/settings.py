@@ -72,6 +72,8 @@ KEY_LLM_MODEL_GROQ = "llm_model_groq"
 # (src/sender/smtp_sender.resolve_identity), bu yüzden ilk kurulumda ayrıca doldurulmaları
 # gerekmez.
 KEY_TEST_MODE = "test_mode"
+#: Bildirim için son görülen en büyük EmailReply id'si (yeni cevap sayımı; gönderim ayarı DEĞİL).
+KEY_LAST_SEEN_REPLY_ID = "last_seen_reply_id"
 KEY_SENDER_EMAIL = "sender_email"
 KEY_SENDER_NAME = "sender_name"
 
@@ -236,6 +238,7 @@ DEFAULTS: dict[str, Any] = {
     KEY_LLM_MODEL_GEMINI: "gemini-2.5-flash",
     KEY_LLM_MODEL_GROQ: "llama-3.3-70b-versatile",
     KEY_TEST_MODE: True,
+    KEY_LAST_SEEN_REPLY_ID: 0,
     KEY_SENDER_EMAIL: None,
     KEY_SENDER_NAME: None,
     KEY_MAIL_PROVIDER: "gmail",
