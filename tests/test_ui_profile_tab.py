@@ -299,3 +299,16 @@ def test_confirm_leave_stay_keeps_changes(qtbot, tmp_path, monkeypatch):
 
     assert result is False
     assert tab._name_edit.text() == "Geçici Ad"
+
+
+def test_ats_hint_is_shown_for_the_saved_profile(qtbot, tmp_path, monkeypatch):
+    tab, _ = _make_tab(qtbot, tmp_path, monkeypatch)
+    text = tab._ats_label.text()
+    assert text.startswith("ATS hazırlığı:")
+    assert "[Zorunlu]" not in text  # örnek profilde zorunlu eksik yok
+
+
+def test_ats_hint_is_cleared_when_profile_is_missing(qtbot, tmp_path):
+    tab = ProfileTab(tmp_path / "yok.json")
+    qtbot.addWidget(tab)
+    assert tab._ats_label.text() == ""

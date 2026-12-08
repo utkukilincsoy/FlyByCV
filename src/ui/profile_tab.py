@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from src.cv_builder.ats_check import ats_issues, format_ats_lines
 from src.cv_builder.profile_editor import write_profile
 from src.cv_builder.profile_loader import MasterProfile, PersonalInfo, load_profile
 from src.ui.icons import set_icon
@@ -57,6 +58,10 @@ class ProfileTab(QWidget):
         self._path_label.setWordWrap(True)
         self._path_label.setStyleSheet("color: gray;")
 
+        #: Kayıtlı profilin ATS kontrolü (salt okunur); kayıt ve yeniden yüklemede güncellenir.
+        self._ats_label = QLabel(self)
+        self._ats_label.setWordWrap(True)
+
         personal_group = self._build_personal_info_group()
 
         # `lambda **kwargs: ExperienceDialog(**kwargs)` -- `ExperienceDialog` DOĞRUDAN
@@ -82,6 +87,7 @@ class ProfileTab(QWidget):
         content = QWidget(self)
         content_layout = QVBoxLayout(content)
         content_layout.addWidget(self._path_label)
+        content_layout.addWidget(self._ats_label)
         content_layout.addWidget(personal_group)
         content_layout.addWidget(self._sections_panel)
         content_layout.addStretch(1)
@@ -128,10 +134,12 @@ class ProfileTab(QWidget):
         except (FileNotFoundError, ValueError) as error:
             self._loaded_profile = None
             self._path_label.setText(f"{self._profile_path} okunamadı: {error}")
+            self._ats_label.setText("")
             return
 
         self._loaded_profile = profile
         self._path_label.setText(str(self._profile_path))
+        self._ats_label.setText("ATS hazırlığı:\n" + "\n".join(format_ats_lines(ats_issues(profile))))
         self._set_personal_info(profile.personal_info)
 
         self._sections_panel.set_profile(profile)
