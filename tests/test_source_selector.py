@@ -111,3 +111,11 @@ def test_load_source_settings_reads_settings_and_key_presence(session, monkeypat
     loaded = load_source_settings(session)
     assert loaded == SourceSettings(use_osm=False, use_google_places=True, has_places_key=True)
     assert "gizli" not in repr(loaded)  # anahtarın kendisi asla taşınmaz
+
+
+def test_machinery_profession_does_not_get_teknokent_software_firms():
+    """Makine mühendisine teknokent (yazılım/elektronik ağırlıklı) firma listesi gitmemeli."""
+    makine = PRESETS["makine_muhendisligi"]
+    sources = select_sources(makine, "06", _settings(osm=True), CITIES)
+    assert SOURCE_TEKNOKENT not in sources
+    assert SOURCE_OSM in sources

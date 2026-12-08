@@ -1,7 +1,7 @@
 {
   "id": "endustri_muhendisligi",
   "name_tr": "Endüstri Mühendisliği",
-  "technical": true,
+  "technical": false,
   "search_queries_tr": [
     "endüstri mühendisliği firması",
     "üretim planlama ve lojistik firması",

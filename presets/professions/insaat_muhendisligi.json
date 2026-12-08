@@ -1,7 +1,7 @@
 {
   "id": "insaat_muhendisligi",
   "name_tr": "İnşaat Mühendisliği",
-  "technical": true,
+  "technical": false,
   "search_queries_tr": [
     "inşaat mühendisliği firması",
     "yapı denetim şirketi",
