@@ -323,3 +323,11 @@ def test_restore_unavailable_with_in_memory_database(qtbot, engine, tmp_path, mo
     window.settings_tab.restore_requested.emit(tmp_path / "herhangi.zip")
 
     assert messages.shown == [("warning", main_window.RESTORE_UNAVAILABLE_TEXT)]
+
+
+def test_tray_icon_uses_the_app_icon_file(monkeypatch):
+    from src.core import paths
+
+    icon = paths.app_icon_path()
+    assert icon.name == "app_icon.ico"
+    assert icon.is_file(), f"uygulama ikonu bulunamadı: {icon}"

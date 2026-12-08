@@ -30,6 +30,7 @@ from sqlalchemy.engine import Engine
 
 from src.core.backup import BackupError, backups_dir_for, restore_backup
 from src.core.db import get_session, sqlite_file_path
+from src.core.paths import app_icon_path
 from src.core.version import APP_NAME, __version__
 from src.sender.smtp_sender import SMTP_TIMEOUT
 from src.ui.autopilot_tab import AutopilotTab
@@ -269,7 +270,7 @@ class MainWindow(QMainWindow):
         Tepsi kullanılamıyorsa sessizce atlanır (uygulama etkilenmez)."""
         self._tray: Optional[QSystemTrayIcon] = None
         if QSystemTrayIcon.isSystemTrayAvailable():
-            self._tray = QSystemTrayIcon(QIcon(), self)
+            self._tray = QSystemTrayIcon(QIcon(str(app_icon_path())), self)
             self._tray.show()
         self._reply_timer = QTimer(self)
         self._reply_timer.setInterval(5 * 60 * 1000)
