@@ -22,3 +22,21 @@ def test_get_icon_falls_back_to_empty_icon(qtbot, monkeypatch):
     monkeypatch.setitem(ICON_NAMES, "bozuk", "fa5s.yok-boyle-bir-ikon")
     assert get_icon("bozuk").isNull()
     assert icons.get_icon("olmayan-anahtar").isNull()
+
+
+@pytest.mark.parametrize("key", ["empty", "followup", "check-ok", "check-fail", "export"])
+def test_required_names_exist(qtbot, key):
+    assert key in ICON_NAMES
+    assert not get_icon(key).isNull()
+
+
+def test_icon_color_follows_theme(qtbot):
+    from PySide6.QtWidgets import QApplication
+
+    from src.ui.theme import THEME_DARK, THEME_LIGHT, apply_theme
+
+    apply_theme(QApplication.instance(), THEME_LIGHT)
+    assert icons.icon_color() == icons.ICON_COLORS["light"]
+    apply_theme(QApplication.instance(), THEME_DARK)
+    assert icons.icon_color() == icons.ICON_COLORS["dark"]
+    QApplication.instance().setStyleSheet("")

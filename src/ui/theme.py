@@ -98,6 +98,9 @@ def apply_theme(app: Optional[QApplication], name: object) -> str:
     """Temayı uygular ve gerçekte uygulanan adı döndürür. qt-material yoksa/başarısızsa sessizce
     varsayılan Qt görünümünde kalır (uygulama açılmalı)."""
     theme = normalize_theme(name)
+    from src.ui.icons import set_icon_theme
+
+    set_icon_theme(theme)
     if app is None:
         return theme
     try:

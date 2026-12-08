@@ -9,8 +9,22 @@ from PySide6.QtWidgets import QAbstractButton
 
 logger = logging.getLogger(__name__)
 
-ICON_COLOR = "#2979ff"  # açık ve koyu temada okunur mavi
+ICON_COLOR = "#2979ff"  # açık ve koyu temada okunur mavi (tema bilinmiyorsa)
 ICON_COLOR_DISABLED = "#9e9e9e"
+
+#: Temaya göre ikon rengi: koyu zeminde açık mavi, açık zeminde koyu mavi.
+ICON_COLORS = {"dark": "#60A5FA", "light": "#2563EB"}
+_current_theme = ""
+
+
+def set_icon_theme(theme: str) -> None:
+    """Sonradan oluşturulan ikonların rengini temaya göre seçer (apply_theme çağırır)."""
+    global _current_theme
+    _current_theme = theme
+
+
+def icon_color() -> str:
+    return ICON_COLORS.get(_current_theme, ICON_COLOR)
 
 #: Mantıksal ad -> QtAwesome (Font Awesome 5 solid) adı.
 ICON_NAMES = {
@@ -26,6 +40,12 @@ ICON_NAMES = {
     "refresh": "fa5s.sync-alt",
     "prepare": "fa5s.file-alt",
     "warning": "fa5s.exclamation-triangle",
+    "empty": "fa5s.inbox",
+    "followup": "fa5s.redo-alt",
+    "check-ok": "fa5s.check-circle",
+    "check-fail": "fa5s.times-circle",
+    "export": "fa5s.file-export",
+    "copy": "fa5s.copy",
     "tab_autopilot": "fa5s.rocket",
     "tab_companies": "fa5s.building",
     "tab_queue": "fa5s.paper-plane",
@@ -36,15 +56,15 @@ ICON_NAMES = {
 }
 
 
-def get_icon(key: str) -> QIcon:
+def get_icon(key: str, color: str = "") -> QIcon:
     try:
         import qtawesome as qta
 
-        return qta.icon(ICON_NAMES[key], color=ICON_COLOR, color_disabled=ICON_COLOR_DISABLED)
+        return qta.icon(ICON_NAMES[key], color=color or icon_color(), color_disabled=ICON_COLOR_DISABLED)
     except Exception:
         logger.warning("İkon yüklenemedi: %s", key, exc_info=True)
         return QIcon()
 
 
-def set_icon(button: QAbstractButton, key: str) -> None:
-    button.setIcon(get_icon(key))
+def set_icon(button: QAbstractButton, key: str, color: str = "") -> None:
+    button.setIcon(get_icon(key, color))
