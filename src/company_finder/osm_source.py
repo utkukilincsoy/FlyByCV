@@ -379,7 +379,13 @@ class OsmSource:
         if elements is None:
             self.failed = True
             return
-        yield from leads_from_elements(elements, self._scope_label())
+        exclude = [w.casefold() for w in (self._profession.osm_name_exclude or [])]
+        for lead in leads_from_elements(elements, self._scope_label()):
+            name = lead.name.casefold()
+            if exclude and any(word in name for word in exclude):
+                logger.info(f"{self.name}: adında meslek dışı kelime geçen firma atlandı: {lead.name}")
+                continue
+            yield lead
 
     def _load_elements(self, sleeper: Callable[[float], None]) -> Optional[list[dict[str, Any]]]:
         query = self._build_query()

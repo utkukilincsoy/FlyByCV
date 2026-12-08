@@ -80,3 +80,21 @@ def test_countries_are_ignored_when_osm_is_off(session):
     session.commit()
 
     assert not any(isinstance(s, OsmCountrySource) for s in runner.resolve_discovery_sources(session))
+
+
+def test_name_exclusion_drops_software_firms_from_machinery_search(tmp_path):
+    from src.company_finder.osm_source import OsmSource
+    from src.core.cities import CityPreset
+
+    city = CityPreset(id="06", name_tr="Ankara", iso_code="TR-06", bbox=(32.4, 39.7, 33.2, 40.2), center=(32.85, 39.93))
+    elements = [
+        {"tags": {"name": "Yılmaz Makine İmalat", "website": "https://makine-yilmaz.com.tr"}},
+        {"tags": {"name": "Atlas Yazılım Ltd", "website": "https://atlas-yazilim.com.tr"}},
+    ]
+    source = OsmSource(MAKINE, city, cache_directory=tmp_path)
+    source._load_elements = lambda sleeper: elements  # ağ yok
+
+    names = [lead.name for lead in source.discover(sleeper=lambda _s: None)]
+
+    assert "Yılmaz Makine İmalat" in names
+    assert "Atlas Yazılım Ltd" not in names

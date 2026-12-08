@@ -85,6 +85,9 @@ class ProfessionPreset(BaseModel):
     default_mail_templates: dict[str, MailTemplateSuggestion]
     notes: Optional[str] = None
     osm_tags: Optional[list[str]] = None
+    #: OSM sonuçlarında firma ADINDA bu kelimelerden biri geçen kayıtlar atlanır (büyük/küçük harf
+    #: duyarsız). Yanlış sektörden gelen (ör. yazılım) firmaları elemek için; boş = filtre yok.
+    osm_name_exclude: list[str] = []
 
     @field_validator("osm_tags")
     @classmethod
