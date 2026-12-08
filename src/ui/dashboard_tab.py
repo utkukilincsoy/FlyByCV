@@ -27,13 +27,20 @@ from sqlalchemy.engine import Engine
 
 from src.core.db import get_session
 from src.core.logging_setup import log_path
-from src.core.paths import logs_dir
+from src.cv_builder.ats_check import ats_issues, format_ats_lines
+from src.cv_builder.profile_loader import load_profile
+from src.core.paths import logs_dir, profile_path
 from src.core.settings import KEY_TEST_MODE, get_setting
 from src.core.timeutil import now_istanbul
 from src.core.models import REPLY_PENDING, STATUS_QUEUED
 from src.ui.icons import set_icon
 from src.ui.empty_state_widget import EmptyStateWidget
-from src.ui.daily_report import build_daily_report, format_daily_report_lines
+from src.ui.daily_report import (
+    build_daily_report,
+    build_weekly_report,
+    format_daily_report_lines,
+    format_weekly_report_lines,
+)
 from src.ui.problems_data import format_problem_lines, read_recent_problems
 from src.ui.queue_data import FILTER_FOLLOWUP
 from src.ui.export_data import EXPORT_PERSONAL_DATA_WARNING, default_export_path, write_history_csv
@@ -51,6 +58,17 @@ from src.ui.dashboard_data import (
     load_funnel_stats,
     load_stage_counts,
 )
+
+
+def _ats_lines() -> list[str]:
+    """Profil okunup ATS kontrolünden geçirilir; okunamazsa nedeni söyler (çökmez)."""
+    try:
+        profile = load_profile(profile_path())
+    except FileNotFoundError:
+        return ["Profil dosyası yok. Kişisel bilgiler sayfasından oluşturabilirsin."]
+    except Exception:  # bozuk profil: kontrol edilemez, uygulama açılışı etkilenmez
+        return ["Profil okunamadı; Profil sekmesinden düzeltebilirsin."]
+    return format_ats_lines(ats_issues(profile))
 
 
 def _section(title: str, parent: QWidget) -> tuple[QFrame, QLabel]:
@@ -117,8 +135,15 @@ class DashboardTab(QWidget):
         set_icon(self._report_copy_button, "copy")
         self._report_copy_button.clicked.connect(self._copy_report)
         self._report_box.layout().addWidget(self._report_copy_button)
+        self._report_save_button = QPushButton("Raporu dosyaya kaydet", self._report_box)
+        self._report_save_button.setProperty("class", "flat")
+        set_icon(self._report_save_button, "export")
+        self._report_save_button.clicked.connect(self._save_report)
+        self._report_box.layout().addWidget(self._report_save_button)
         self._report_text = ""
         self._problems_box, self._problems_label = _section("Son sorunlar", self)
+        self._weekly_box, self._weekly_label = _section("Son 7 gün", self)
+        self._ats_box, self._ats_label = _section("ATS hazırlığı", self)
         self._problems_open_button = QPushButton("Günlük klasörünü aç", self._problems_box)
         self._problems_open_button.setProperty("class", "flat")
         set_icon(self._problems_open_button, "export")
@@ -193,11 +218,16 @@ class DashboardTab(QWidget):
             todo = load_today_todo(session)
             test_mode = bool(get_setting(session, KEY_TEST_MODE))
             report = build_daily_report(session, now_istanbul().date())
+            weekly = build_weekly_report(session, now_istanbul().date())
 
         self._empty_label.setVisible(not stats.has_data)
         # Gün raporu her zaman görünür: sıfır sayımlar da bilgi verir.
         self._report_box.setVisible(True)
         self._problems_box.setVisible(True)
+        self._weekly_box.setVisible(True)
+        self._ats_box.setVisible(True)
+        self._weekly_label.setText("\n".join(format_weekly_report_lines(weekly, test_mode=test_mode)))
+        self._ats_label.setText("\n".join(_ats_lines()))
         self._problems_label.setText("\n".join(format_problem_lines(read_recent_problems(log_path()))))
         self._report_text = "\n".join(format_daily_report_lines(report, test_mode=test_mode))
         self._report_label.setText(self._report_text)
@@ -226,6 +256,15 @@ class DashboardTab(QWidget):
     def _open_logs_folder(self) -> None:
         """Günlük klasörünü dosya yöneticisinde açar (yalnızca gösterir, değiştirmez)."""
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(logs_dir())))
+
+    def _save_report(self) -> None:
+        """Gün raporunu kullanıcının seçtiği düz metin dosyasına yazar (Belgeler varsayılan)."""
+        stamp = now_istanbul().strftime("%Y%m%d")
+        default = default_export_path().with_name(f"flybycv_gun_raporu_{stamp}.txt")
+        filename, _ = QFileDialog.getSaveFileName(self, "Gün raporunu kaydet", str(default), "Metin (*.txt)")
+        if not filename:
+            return
+        Path(filename).write_text(self._report_text + "\n", encoding="utf-8")
 
     def _copy_report(self) -> None:
         """Gün raporunu panoya kopyalar (yalnızca pano; gönderim ya da kayıt yok)."""

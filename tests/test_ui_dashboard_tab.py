@@ -107,3 +107,23 @@ def test_problems_card_is_visible_and_shows_empty_message_without_log(qtbot, eng
 
     assert tab._problems_box.isVisible()
     assert tab._problems_label.text()  # boş olsa bile bir metin var
+
+
+def test_daily_report_can_be_saved_to_a_chosen_text_file(qtbot, engine, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QFileDialog
+
+    target = tmp_path / "rapor.txt"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (str(target), "Metin (*.txt)"))
+    tab = _make_tab(qtbot, engine)
+
+    tab._report_save_button.click()
+
+    assert target.read_text(encoding="utf-8").startswith("Gün raporu — ")
+
+
+def test_weekly_and_ats_cards_are_always_visible(qtbot, engine):
+    tab = _make_tab(qtbot, engine)
+
+    assert tab._weekly_box.isVisible()
+    assert tab._ats_box.isVisible()
+    assert tab._ats_label.text()  # profil yoksa da bir açıklama var
