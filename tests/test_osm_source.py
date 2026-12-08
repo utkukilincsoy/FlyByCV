@@ -28,6 +28,13 @@ NOW = datetime(2026, 9, 30, 12, 0)
 
 
 @pytest.fixture(autouse=True)
+def _overpass_only(monkeypatch):
+    """Bu dosyadaki eski testler Overpass davranışını sınar; Nominatim yedeği (ayrı testlerde
+    sınanır) burada kapalıdır, aksi halde sahte Overpass yanıt kuyruğunu tüketir."""
+    from src.company_finder import osm_source
+
+    monkeypatch.setattr(osm_source.OsmSource, "_nominatim_fallback", lambda self, sleeper: None)
+
 def no_real_overpass(monkeypatch):
     def _refuse(self, request):
         raise AssertionError("Test gerçek bir ağ isteği atmaya çalıştı")

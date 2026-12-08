@@ -38,6 +38,7 @@ from src.company_finder.discovery import Fetcher, import_leads
 from src.company_finder.email_extractor import normalize_email
 from src.company_finder.free_mail import is_free_mail_email
 from src.company_finder.naming import derive_company_name
+from src.company_finder.nominatim_source import fetch_nominatim_elements
 from src.company_finder.site_crawler import USER_AGENT
 from src.core.cities import CityPreset
 from src.core.models import normalize_domain
@@ -399,10 +400,32 @@ class OsmSource:
         try:
             elements = fetch_overpass(query, client=self._client, sleeper=sleeper)
         except (httpx.HTTPError, ValueError) as exc:
-            logger.warning(f"{self.name}: Overpass sorgusu başarısız: {exc!r}")
-            return None
+            logger.warning(f"{self.name}: Overpass sorgusu başarısız, Nominatim yedeğine geçiliyor: {exc!r}")
+            elements = self._nominatim_fallback(sleeper)
+            if elements is None:
+                return None
         _write_cache(path, elements, now)
         return elements
+
+    def _nominatim_scope(self) -> dict[str, str]:
+        """Nominatim'de arama kapsamı: şehir için bbox'tan viewbox (left,top,right,bottom)."""
+        min_lon, min_lat, max_lon, max_lat = self._city.bbox
+        return {"viewbox": f"{min_lon},{max_lat},{max_lon},{min_lat}", "bounded": "1"}
+
+    def _nominatim_fallback(self, sleeper: Callable[[float], None]) -> Optional[list[dict[str, Any]]]:
+        """Overpass'in yerine her meslek etiketi için Nominatim'den sonuç toplar.
+        Nominatim de başarısızsa `None` (kaynak "başarısız" sayılır, kalıcı kapanmaz)."""
+        collected: list[dict[str, Any]] = []
+        try:
+            for tag in self._profession.osm_tags or []:
+                collected.extend(
+                    fetch_nominatim_elements(tag, scope_params=self._nominatim_scope(),
+                                             client=self._client, sleeper=sleeper)
+                )
+        except (httpx.HTTPError, ValueError) as exc:
+            logger.warning(f"{self.name}: Nominatim yedeği de başarısız: {exc!r}")
+            return None
+        return collected
 
 
 class OsmCountrySource(OsmSource):
@@ -429,6 +452,9 @@ class OsmCountrySource(OsmSource):
 
     def _build_query(self) -> str:
         return build_country_query(list(self._profession.osm_tags or []), self._country.id)
+
+    def _nominatim_scope(self) -> dict[str, str]:
+        return {"countrycodes": self._country.id.lower()}
 
 
 def import_osm_leads(session, leads: Iterator[OsmLead]) -> ImportReport:
