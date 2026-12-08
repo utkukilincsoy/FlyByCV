@@ -29,6 +29,7 @@ from src.core.settings import (
     KEY_APPLICATION_TARGET,
     KEY_AUTOPILOT_CITY,
     KEY_AUTOPILOT_COUNTRIES,
+    KEY_AUTOPILOT_CITY_QUEUE,
     KEY_CUSTOM_IMAP_HOST,
     KEY_CUSTOM_IMAP_PORT,
     KEY_CUSTOM_PROFESSION_KEYWORDS,
@@ -143,6 +144,8 @@ class SettingsForm:
     update_check_enabled: bool
     #: Yurt dışı staj için seçilen ülke kodları (ISO, ör. ["DE"]); varsayılan boş.
     autopilot_countries: list[str] = field(default_factory=list)
+    #: İlk şehirden sonra sırayla taranacak plaka kodları (boş = yalnızca ilk şehir).
+    autopilot_city_queue: list[str] = field(default_factory=list)
 
 
 #: Alan adı -> ayar anahtarı. `test_defaults_cover_all_form_keys` bu sözlüğün, `sending_paused`
@@ -188,6 +191,7 @@ FORM_KEYS: dict[str, str] = {
     "places_monthly_limit": KEY_PLACES_MONTHLY_LIMIT,
     "update_check_enabled": KEY_UPDATE_CHECK_ENABLED,
     "autopilot_countries": KEY_AUTOPILOT_COUNTRIES,
+    "autopilot_city_queue": KEY_AUTOPILOT_CITY_QUEUE,
 }
 
 #: Alan adı -> "Kaydettiğiniz değişiklikler" listesinde ve hata/uyarı metinlerinde kullanılan
@@ -228,6 +232,7 @@ SETTING_LABELS_TR: dict[str, str] = {
     "inbox_check_minutes": "Gelen kutusu otomatik kontrol aralığı",
     "autopilot_city": "Şehir",
     "autopilot_countries": "Yurt dışı ülkeler",
+    "autopilot_city_queue": "Sonraki şehirler",
     "use_osm": "OpenStreetMap kaynağı",
     "use_google_places": "Google Places kullan",
     "places_monthly_limit": "Google Places aylık istek sınırı",
@@ -435,6 +440,17 @@ def validate_form(form: SettingsForm) -> tuple[str, ...]:
         # seçiminde değil dosyada, ve zaten kayıtlı bir kod yüzünden diğer ayarlar kilitlenmemeli.
         if cities and form.autopilot_city not in cities:
             errors.append(f"Bilinmeyen şehir kodu: {form.autopilot_city}.")
+
+    if form.autopilot_city_queue:
+        queue = form.autopilot_city_queue
+        cities = load_cities()
+        unknown = [c for c in queue if cities and c not in cities]
+        if unknown:
+            errors.append(f"Bilinmeyen şehir kodu (sıra): {', '.join(unknown)}.")
+        if len(set(queue)) != len(queue):
+            errors.append("Şehir sırasında aynı şehir birden fazla kez yazılamaz.")
+        if form.autopilot_city and form.autopilot_city in queue:
+            errors.append("İlk şehir sıranın içinde tekrar edemez.")
 
     if form.autopilot_countries:
         countries = load_countries()

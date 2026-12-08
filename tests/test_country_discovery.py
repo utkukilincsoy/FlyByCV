@@ -135,3 +135,49 @@ def test_country_companies_are_marked_listing_only_and_never_sent(session, pdf_p
     assert sent_calls == []
     assert result.sent is False
     assert result.refused_reason == FOREIGN_SENDING_BLOCKED_REASON
+
+
+def test_city_queue_orders_sources_first_city_then_queue_and_teknokent_once(session):
+    from src.autopilot import runner
+    from src.company_finder.osm_source import OsmSource
+    from src.company_finder.teknokent_source import TEKNOKENT_SOURCES
+    from src.core.settings import KEY_AUTOPILOT_CITY, KEY_AUTOPILOT_CITY_QUEUE, KEY_PROFESSION, KEY_USE_OSM, set_setting
+
+    set_setting(session, KEY_PROFESSION, "yazilim")
+    set_setting(session, KEY_USE_OSM, True)
+    set_setting(session, KEY_AUTOPILOT_CITY, "06")
+    set_setting(session, KEY_AUTOPILOT_CITY_QUEUE, ["26"])
+    session.commit()
+
+    sources = runner.resolve_discovery_sources(session)
+
+    osm_keys = [s.state_key for s in sources if isinstance(s, OsmSource)]
+    assert osm_keys == ["osm:yazilim|06", "osm:yazilim|26"]  # ilk şehir önce
+    teknokent_positions = [i for i, s in enumerate(sources) if s in TEKNOKENT_SOURCES]
+    assert len(teknokent_positions) == len(TEKNOKENT_SOURCES)  # bir kez eklendi
+    assert teknokent_positions == list(range(len(TEKNOKENT_SOURCES)))  # ilk şehirle birlikte başta
+
+
+def test_city_queue_box_parses_codes_and_round_trips(qtbot):
+    from src.ui.settings_data import default_form
+    from src.ui.settings_groups.sources_group import SourcesGroup
+
+    group = SourcesGroup(cities={}, profession_presets={})
+    qtbot.addWidget(group)
+    group.city_queue_edit.setText("26, 6 ;35,,")
+    assert group.city_queue() == ["26", "06", "35"]
+
+    form = default_form()
+    group.set_values(type(form)(**{**form.__dict__, "autopilot_city_queue": ["26", "35"]}))
+    assert group.city_queue_edit.text() == "26, 35"
+
+
+def test_city_queue_validation_rejects_unknown_duplicate_and_first_city():
+    from src.ui.settings_data import default_form, validate_form
+
+    base = default_form()
+    form = type(base)(**{**base.__dict__, "autopilot_city": "06", "autopilot_city_queue": ["99", "26", "26", "06"]})
+    errors = validate_form(form)
+    assert any("Bilinmeyen şehir kodu (sıra)" in e for e in errors)
+    assert any("birden fazla" in e for e in errors)
+    assert any("İlk şehir sıranın içinde" in e for e in errors)

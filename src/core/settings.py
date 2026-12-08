@@ -158,6 +158,9 @@ KEY_USE_GOOGLE_PLACES = "use_google_places"
 KEY_AUTOPILOT_QUERIES = "autopilot_queries"
 #: Yurt dışı staj için seçilen ülkeler (ISO kodları, ör. ["DE", "NL"]); boşsa yurt dışı taranmaz.
 KEY_AUTOPILOT_COUNTRIES = "autopilot_countries"
+#: İlk şehirden SONRA sırayla taranacak şehirler (plaka kodları, ör. ["26"]). Sıra: önce
+#: `KEY_AUTOPILOT_CITY`, sonra bu liste. Boşsa yalnızca ilk şehir.
+KEY_AUTOPILOT_CITY_QUEUE = "autopilot_city_queue"
 # Google Places aylık istek sayacı (Adım 10.6f, bkz. `company_finder/google_places.py`): kullanıcının
 # koyduğu aylık sınır (`PLACES_HARD_MAX_MONTHLY` üstü Ayarlar'da reddedilir, kodda sessizce kırpılır), bu ay atılan istek sayısı ve
 # sayacın hangi aya ait olduğu ("2026-09", Google'ın fatura ayı = Pasifik saati). Ay değişince sayaç
@@ -269,6 +272,7 @@ DEFAULTS: dict[str, Any] = {
     KEY_USE_GOOGLE_PLACES: False,
     KEY_AUTOPILOT_QUERIES: [],
     KEY_AUTOPILOT_COUNTRIES: [],
+    KEY_AUTOPILOT_CITY_QUEUE: [],
     KEY_PLACES_MONTHLY_LIMIT: 900,
     KEY_PLACES_REQUESTS_THIS_MONTH: 0,
     KEY_PLACES_REQUESTS_MONTH_KEY: None,

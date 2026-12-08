@@ -124,6 +124,7 @@ from src.core.custom_profession import resolve_profession
 from src.core.professions import ProfessionPreset
 from src.core.settings import (
     KEY_AUTOPILOT_CITY,
+    KEY_AUTOPILOT_CITY_QUEUE,
     KEY_AUTOPILOT_COUNTRIES,
     KEY_DAILY_LIMIT,
     KEY_DISCOVERY_STATE,
@@ -233,36 +234,46 @@ def _mark_source_done(session: Session, source: DiscoverySource) -> None:
 
 
 def resolve_discovery_sources(session: Session) -> list[DiscoverySource]:
-    """Ayarlardaki meslek + şehirden bu çalıştırmada kullanılacak keşif kaynaklarını kurar.
+    """Ayarlardaki meslek + şehir SIRASINDAN bu çalıştırmada kullanılacak keşif kaynaklarını kurar.
 
-    Seçim `source_selector.select_sources()`'undur (saf fonksiyon); burası yalnızca seçilen
-    kimlikleri somut kaynaklara çevirir: teknokent → `TEKNOKENT_SOURCES`, osm → `OsmSource`
-    (meslek + şehir başına tek kaynak), google_places → `GooglePlacesSource` listesi (meslek
-    paketinin her arama kelimesi × ilin her ilçesi; ortak istemci = ortak aylık sayaç/tavan).
+    Sıra: önce ilk şehir (`KEY_AUTOPILOT_CITY`), sonra `KEY_AUTOPILOT_CITY_QUEUE`. Kaynaklar bu
+    sırayla listelenir; `_advance_discovery` listedeki ilk bitmemiş kaynağı ilerlettiği için
+    önce ilk şehrin firmaları bulunur ve hazırlanıp gönderilir, sonra sıradaki şehre geçilir
+    (gönderim sırası şirketin `created_at` değerine göre, o da keşif sırasına göre).
 
-    Meslek ya da şehir HİÇ seçilmemişse (Ayarlar'a hiç dokunulmamış taze kurulum) seçici
-    çalıştırılmaz ve eski davranış korunur: tüm teknokent kaynakları. Seçim yapılmışsa seçici
-    belirler; hiçbir kaynak çıkmazsa boş liste döner (ön kontrol, veritabanında şirket varsa
-    yine başlar).
+    Seçici (`source_selector.select_sources`) her şehir için ayrı çalışır. Teknokent kaynakları
+    şehirden bağımsız tek bir listedir, en fazla bir kez eklenir. Yurt dışı ülkeler en sonda.
+
+    Meslek ya da şehir HİÇ seçilmemişse eski davranış korunur: tüm teknokent kaynakları.
     """
     profession = resolve_profession(session)
-    city = get_setting(session, KEY_AUTOPILOT_CITY) or None
+    first_city = get_setting(session, KEY_AUTOPILOT_CITY) or None
     countries = _country_sources(session, profession)
-    if profession is None or city is None:
+    if profession is None or first_city is None:
         logger.info("Meslek/şehir seçilmemiş; keşif eskisi gibi tüm teknokent kaynaklarını kullanıyor")
         return list(TEKNOKENT_SOURCES) + countries
-    selected = select_sources(profession, city, load_source_settings(session), load_cities())
+
+    known = load_cities()
+    queue = [first_city] + [c for c in (get_setting(session, KEY_AUTOPILOT_CITY_QUEUE) or []) if c != first_city]
+    settings = load_source_settings(session)
 
     sources: list[DiscoverySource] = []
-    for source_id in selected:
-        if source_id == SOURCE_TEKNOKENT:
-            sources.extend(TEKNOKENT_SOURCES)
-        elif source_id == SOURCE_OSM:
-            sources.append(OsmSource(profession, load_cities()[city]))
-        elif source_id == SOURCE_GOOGLE_PLACES:
-            sources.extend(_build_places_sources(session, profession, load_cities()[city]))
-        else:
-            logger.info(f"Keşif kaynağı {source_id!r} bilinmiyor, atlandı")
+    teknokent_added = False
+    for city in dict.fromkeys(queue):  # yinelenen şehri atla, sıra korunur
+        if city not in known:
+            logger.info(f"Bilinmeyen şehir kodu {city!r} sıradan atlandı")
+            continue
+        for source_id in select_sources(profession, city, settings, known):
+            if source_id == SOURCE_TEKNOKENT:
+                if not teknokent_added:
+                    sources.extend(TEKNOKENT_SOURCES)
+                    teknokent_added = True
+            elif source_id == SOURCE_OSM:
+                sources.append(OsmSource(profession, known[city]))
+            elif source_id == SOURCE_GOOGLE_PLACES:
+                sources.extend(_build_places_sources(session, profession, known[city]))
+            else:
+                logger.info(f"Keşif kaynağı {source_id!r} bilinmiyor, atlandı")
     return sources + countries
 
 

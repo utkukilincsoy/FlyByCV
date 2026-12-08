@@ -6,6 +6,7 @@ from sqlmodel import select
 from src.core.db import get_session
 from src.core.models import Setting
 from src.core.settings import (
+    KEY_AUTOPILOT_CITY_QUEUE,
     KEY_AUTOPILOT_COUNTRIES,
     KEY_LAST_SEEN_REPLY_ID,
     CV_MODE_ATS,
@@ -174,6 +175,7 @@ def test_defaults_cover_all_keys():
         KEY_TAILORING_ENABLED,
         KEY_LAST_SEEN_REPLY_ID,
         KEY_AUTOPILOT_COUNTRIES,
+        KEY_AUTOPILOT_CITY_QUEUE,
         KEY_MAX_PROJECTS,
         KEY_LLM_PROVIDER,
         KEY_CV_MODE,

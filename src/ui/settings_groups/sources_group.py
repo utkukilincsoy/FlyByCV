@@ -8,7 +8,16 @@ from dataclasses import dataclass
 from typing import Any, Callable, Optional
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QGroupBox, QListWidget, QListWidgetItem, QWidget
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QFormLayout,
+    QGroupBox,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QWidget,
+)
 
 from src.company_finder.source_selector import SourceSettings, select_sources
 from src.core.cities import CityPreset
@@ -52,6 +61,13 @@ class SourcesGroup(QGroupBox):
         populate_city_combo(self.city_combo, self._cities)
         self.city_combo.currentIndexChanged.connect(self.update_hint)
         form.addRow("Şehir", self.city_combo)
+
+        self.city_queue_edit = QLineEdit(self)
+        self.city_queue_edit.setPlaceholderText("örn. 26, 35 (boş bırakılabilir)")
+        self.city_queue_edit.setToolTip(
+            "İlk şehrin firmaları bitince bu şehirler sırayla taranır (plaka kodu, virgülle)."
+        )
+        form.addRow("Sonraki şehirler", self.city_queue_edit)
 
         self.use_osm_check = QCheckBox(
             "OpenStreetMap'ten firma bul (anahtar gerekmez, ücretsiz)", self
@@ -125,16 +141,28 @@ class SourcesGroup(QGroupBox):
             if self.country_list.item(i).checkState() == Qt.Checked
         ]
 
+    def city_queue(self) -> list[str]:
+        """Kutudaki plaka kodlarını ayırır; tek haneli "6" → "06". Boş parçalar atılır."""
+        codes = []
+        for part in self.city_queue_edit.text().replace(";", ",").split(","):
+            code = part.strip()
+            if not code:
+                continue
+            codes.append(code.zfill(2) if code.isdigit() else code)
+        return codes
+
     def values(self) -> dict[str, Any]:
         return {
             "autopilot_city": self.city_combo.currentData(),
             "use_osm": self.use_osm_check.isChecked(),
             "autopilot_countries": self.selected_countries(),
+            "autopilot_city_queue": self.city_queue(),
         }
 
     def set_values(self, form: SettingsForm) -> None:
         self.set_city(form.autopilot_city)
         self.use_osm_check.setChecked(form.use_osm)
+        self.city_queue_edit.setText(", ".join(form.autopilot_city_queue))
         chosen = set(form.autopilot_countries)
         for i in range(self.country_list.count()):
             item = self.country_list.item(i)
