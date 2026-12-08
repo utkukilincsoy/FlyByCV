@@ -9,6 +9,7 @@ from typing import Optional
 
 from PySide6.QtCore import QUrl, Signal
 from PySide6.QtGui import QDesktopServices
+from PySide6.QtWidgets import QApplication
 from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
@@ -20,6 +21,8 @@ from PySide6.QtWidgets import (
 )
 
 from src.core.models import STATUS_SENDING
+from src.ui.followup_template import build_followup_draft
+from src.ui.icons import set_icon
 from src.ui.stage_data import STAGE_CHOICES
 from src.ui.queue_data import (
     PERSON_ADDRESS_WARNING_TEXT,
@@ -74,6 +77,12 @@ class QueuePreviewPanel(QWidget):
             self._stage_combo.addItem(label, value)
         self._save_note_button = QPushButton("Notu kaydet", self)
         self._save_note_button.clicked.connect(self._on_save_note_stage)
+
+        self._followup_button = QPushButton("Takip taslağını kopyala", self)
+        set_icon(self._followup_button, "copy")
+        self._followup_button.setToolTip("Sabit Türkçe takip taslağını panoya kopyalar (göndermez).")
+        self._followup_button.clicked.connect(self._on_copy_followup)
+        self._followup_draft = ""
 
         self._sending_warning_label = QLabel(self)
         self._sending_warning_label.setWordWrap(True)
@@ -135,6 +144,7 @@ class QueuePreviewPanel(QWidget):
         stage_row.addStretch(1)
         layout.addLayout(stage_row)
         layout.addLayout(pdf_row)
+        layout.addWidget(self._followup_button, 0)
         layout.addWidget(self._pdf_status_label)
         if self._pdf_view is not None:
             layout.addWidget(self._pdf_view, 2)
@@ -160,6 +170,8 @@ class QueuePreviewPanel(QWidget):
         self._stage_combo.setCurrentIndex(0)
         self._stage_combo.setEnabled(False)
         self._save_note_button.setEnabled(False)
+        self._followup_button.setEnabled(False)
+        self._followup_draft = ""
         if self._pdf_document is not None:
             self._pdf_document.close()
 
@@ -171,6 +183,11 @@ class QueuePreviewPanel(QWidget):
             self._note_edit.toPlainText(),
             self._stage_combo.currentData(),
         )
+
+    def _on_copy_followup(self) -> None:
+        """Yalnızca panoya yazar; gönderim/DB yok."""
+        if self._followup_draft:
+            QApplication.clipboard().setText(self._followup_draft)
 
     def show_row(self, row: ApplicationRow, *, identity_email: str, test_mode: bool) -> None:
         """Verilen satırın önizlemesini gösterir."""
@@ -191,6 +208,8 @@ class QueuePreviewPanel(QWidget):
         self._tags_label.setText(format_tags_line(row))
 
         self._current_application_id = row.id
+        self._followup_draft = build_followup_draft(row.company_name, row.sent_at)
+        self._followup_button.setEnabled(True)
         self._note_edit.setEnabled(True)
         self._stage_combo.setEnabled(True)
         self._save_note_button.setEnabled(True)
