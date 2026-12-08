@@ -133,3 +133,9 @@ def test_streak_card_is_visible(qtbot, engine):
     tab = _make_tab(qtbot, engine)
     assert tab._streak_box.isVisible()
     assert tab._streak_label.text().startswith("Seri:")
+
+
+def test_insight_card_is_visible_and_states_insufficient_data(qtbot, engine):
+    tab = _make_tab(qtbot, engine)
+    assert tab._insight_box.isVisible()
+    assert "henüz gönderilmiş başvuru yok" in tab._insight_label.text()
