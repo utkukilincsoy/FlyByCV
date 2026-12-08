@@ -57,3 +57,18 @@ def test_user_choice_of_light_is_kept(qtbot, engine):
     reopened = AppearanceGroup(engine)
     qtbot.addWidget(reopened)
     assert reopened.theme_combo.currentData() == THEME_LIGHT
+
+
+@pytest.mark.parametrize("name", [THEME_LIGHT, THEME_DARK])
+def test_apply_theme_adds_extra_layer(qtbot, name):
+    from src.ui.theme import TOKENS
+
+    apply_theme(QApplication.instance(), name)
+    sheet = QApplication.instance().styleSheet()
+    assert "text-transform: none" in sheet
+    assert 'QPushButton[class="primary"]' in sheet
+    assert 'QPushButton[class="danger"]' in sheet
+    assert TOKENS[name]["primary"] in sheet
+    assert TOKENS[THEME_LIGHT]["primary"] == "#2563EB"
+    assert TOKENS[THEME_DARK]["primary"] == "#3B82F6"
+    assert TOKENS[name]["danger"] == "#B91C1C"
