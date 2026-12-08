@@ -100,3 +100,10 @@ def test_daily_report_card_copies_todays_report_to_clipboard(qtbot, engine, pdf_
     assert tab._report_label.text().startswith("Gün raporu — ")
     tab._report_copy_button.click()
     assert QApplication.clipboard().text() == tab._report_label.text()
+
+
+def test_problems_card_is_visible_and_shows_empty_message_without_log(qtbot, engine):
+    tab = _make_tab(qtbot, engine)
+
+    assert tab._problems_box.isVisible()
+    assert tab._problems_label.text()  # boş olsa bile bir metin var
