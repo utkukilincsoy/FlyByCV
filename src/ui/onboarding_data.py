@@ -18,6 +18,7 @@ from src.company_finder.google_places import PLACES_HARD_MAX_MONTHLY
 from src.core.custom_profession import CUSTOM_PROFESSION_ID, validate_custom_profession
 from src.core.models import Setting
 from src.core.settings import (
+    CV_MODE_ATS,
     CV_MODE_OWN_PDF,
     DEFAULT_MAIL_TEMPLATE_BODY,
     DEFAULT_MAIL_TEMPLATE_SUBJECT,
@@ -207,15 +208,15 @@ def save_profile_sections(
 def initial_cv_mode(session: Session) -> str:
     """CV sayfasında başta seçili gelecek mod.
 
-    Taze kurulumda (sihirbaz gerekiyor) ve CV modu hiç yazılmamışken ÖNERİLEN seçenek, yani kendi
-    PDF'i gelir. Aksi halde kayıtlı mod aynen gösterilir: var olan bir kullanıcı sihirbazı yeniden
-    açtığında (`onboarding_completed=True`) ya da bu sayfaya geri dönen kullanıcı kendi seçimini
-    görür, "İleri" ona sormadan mod değiştirmez.
+    Taze kurulumda (sihirbaz gerekiyor) ve CV modu hiç yazılmamışken ÖNERİLEN seçenek ATS CV'dir:
+    uygulamanın asıl işi şirkete göre ATS uyumlu CV üretmek. Aksi halde kayıtlı mod aynen gösterilir:
+    var olan bir kullanıcı sihirbazı yeniden açtığında (`onboarding_completed=True`) ya da bu sayfaya
+    geri dönen kullanıcı kendi seçimini görür, "İleri" ona sormadan mod değiştirmez.
     """
     saved_mode = get_setting(session, KEY_CV_MODE)
     never_chosen = session.get(Setting, KEY_CV_MODE) is None
     if is_onboarding_needed(session) and never_chosen:
-        return CV_MODE_OWN_PDF
+        return CV_MODE_ATS
     return saved_mode
 
 

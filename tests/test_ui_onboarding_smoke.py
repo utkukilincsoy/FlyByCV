@@ -16,6 +16,7 @@ from src.core.db import get_session
 from src.core.legal import has_consent
 from src.core.models import Application, Company, Setting
 from src.core.settings import (
+    CV_MODE_ATS,
     CV_MODE_OWN_PDF,
     KEY_APPLICATION_TARGET,
     KEY_AUTOPILOT_CITY,
@@ -119,7 +120,10 @@ def _do_target(qtbot, wizard) -> None:
 
 
 def _do_cv(qtbot, wizard) -> None:
-    _page(wizard, od.PAGE_CV).cv_group.on_select_own_cv()  # taze kurulumda mod başta "kendi PDF'i"
+    # Kullanıcı modu "Kendi PDF'imi" yapar, sonra PDF'i seçer (varsayılan artık ATS).
+    group = _page(wizard, od.PAGE_CV).cv_group
+    group.cv_mode_combo.setCurrentIndex(group.cv_mode_combo.findData(CV_MODE_OWN_PDF))
+    group.on_select_own_cv()
 
 
 def _do_mail(qtbot, wizard) -> None:
@@ -206,7 +210,7 @@ def test_fresh_install_walks_through_every_page_to_finish(
         assert get_setting(session, KEY_APPLICATION_TARGET) == "internship"
         assert get_setting(session, KEY_PROFESSION) == "yazilim"
         assert get_setting(session, KEY_AUTOPILOT_CITY) == "06"
-        assert get_setting(session, KEY_CV_MODE) == CV_MODE_OWN_PDF
+        assert get_setting(session, KEY_CV_MODE) == CV_MODE_OWN_PDF  # test kendi PDF'ini seçti
         assert get_setting(session, KEY_SENDER_EMAIL) == EMAIL
         # Test modu AÇIK kaldı ve sihirbaz o ayara hiç dokunmadı
         assert get_setting(session, KEY_TEST_MODE) is True
@@ -231,7 +235,10 @@ def test_each_page_blocks_until_its_requirement_is_met(qtbot, file_engine, tmp_p
     wizard = _make_wizard(qtbot, file_engine, tmp_path)
 
     for page_id in wizard.page_ids:
-        if page_id in (od.PAGE_SOURCES, od.PAGE_TEMPLATE, od.PAGE_FINISH):
+        # Varsayılan CV modu ATS: kişisel bilgiler sayfası profili kaydettiği için CV sayfası
+        # boş girdiyle bile geçilebilir (validate_cv: ATS yalnızca profil dosyası ister). Bu
+        # yüzden CV sayfası burada "bloklanmalı" kontrolünden muaf; mod testi ayrıca yapılır.
+        if page_id in (od.PAGE_SOURCES, od.PAGE_TEMPLATE, od.PAGE_FINISH, od.PAGE_CV):
             ACTIONS.get(page_id, lambda *a: None)(qtbot, wizard)
             if page_id != od.PAGE_FINISH:
                 _next(wizard)

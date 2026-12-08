@@ -21,7 +21,7 @@ from sqlalchemy.engine import Engine
 from sqlmodel import Session
 
 from src.core.db import get_session
-from src.core.settings import CV_MODE_OWN_PDF
+from src.core.settings import CV_MODE_ATS, CV_MODE_OWN_PDF
 from src.cv_builder.own_cv import has_own_cv
 from src.cv_builder.profile_loader import MasterProfile
 from src.ui.onboarding_data import (
@@ -74,10 +74,8 @@ class CvPage(OnboardingPage):
         intro.setWordWrap(True)
 
         self.cv_group = CvGroup(self)
-        own_pdf_index = self.cv_group.cv_mode_combo.findData(CV_MODE_OWN_PDF)
-        self.cv_group.cv_mode_combo.setItemText(
-            own_pdf_index, CV_MODE_LABELS_TR[CV_MODE_OWN_PDF] + RECOMMENDED_SUFFIX
-        )
+        ats_index = self.cv_group.cv_mode_combo.findData(CV_MODE_ATS)
+        self.cv_group.cv_mode_combo.setItemText(ats_index, CV_MODE_LABELS_TR[CV_MODE_ATS] + RECOMMENDED_SUFFIX)
         self.cv_group.cv_mode_combo.currentIndexChanged.connect(self._sync_editors)
 
         self.sections_panel = ProfileSectionsPanel(parent=self)

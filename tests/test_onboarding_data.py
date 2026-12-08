@@ -217,8 +217,8 @@ def test_merge_profile_sections_rejects_duplicate_ids():
         od.merge_profile_sections(original, **sections)
 
 
-def test_initial_cv_mode_recommends_own_pdf_only_on_a_fresh_wizard_with_no_choice(session):
-    assert od.initial_cv_mode(session) == CV_MODE_OWN_PDF
+def test_initial_cv_mode_recommends_ats_on_a_fresh_wizard_with_no_choice(session):
+    assert od.initial_cv_mode(session) == CV_MODE_ATS
 
 
 def test_initial_cv_mode_keeps_an_explicit_choice_on_a_fresh_wizard(session):
