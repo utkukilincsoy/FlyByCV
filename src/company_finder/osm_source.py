@@ -49,6 +49,8 @@ from src.core.professions import ProfessionPreset
 logger = logging.getLogger(__name__)
 
 SOURCE_OSM = "osm"
+#: Yurt dışı ülke taraması: yalnızca LİSTELENİR, gönderim kapalı (bkz. smtp_sender).
+SOURCE_OSM_COUNTRY = "osm_country"
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 #: Ana sunucu sık 504 verdiğinde kullanılan yedek (OSM wiki'de listeli, anahtarsız, limitsiz).
 OVERPASS_BACKUP_URL = "https://overpass.private.coffee/api/interpreter"
@@ -446,6 +448,10 @@ class OsmCountrySource(OsmSource):
 
     def _scope_label(self) -> str:
         return self._country.name_tr
+
+    @property
+    def company_source(self) -> str:
+        return SOURCE_OSM_COUNTRY
 
     def _scope_id(self) -> str:
         return f"country:{self._country.id}"

@@ -45,8 +45,14 @@ from typing import Callable, Iterator, Optional
 from sqlmodel import Session
 
 from src.company_finder.email_extractor import is_role_address
+from src.company_finder.osm_source import SOURCE_OSM_COUNTRY
 from src.core.blocklist import is_company_blocked
 from src.core.legal import CONSENT_REQUIRED_REASON, has_consent
+
+FOREIGN_SENDING_BLOCKED_REASON = (
+    "Yurt dışı firmalara gönderim şu an kapalı: bu firmalar yalnızca listeleniyor "
+    "(dil ve GDPR kararı verilene kadar)."
+)
 from src.core.models import (
     Application,
     Company,
@@ -477,6 +483,9 @@ def send_application(
     )
     if reason is None and not test_mode and not has_consent(session):
         reason = CONSENT_REQUIRED_REASON
+    if reason is None and company.source == SOURCE_OSM_COUNTRY:
+        # Yurt dışı firmalar şu an yalnızca listelenir; gönderim KAPALI (GDPR/dil kararı bekliyor).
+        reason = FOREIGN_SENDING_BLOCKED_REASON
     if reason is not None:
         logger.info(f"{company.domain}: gönderim yapılmadı — {reason}")
         result.refused_reason = reason

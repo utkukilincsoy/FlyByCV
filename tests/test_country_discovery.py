@@ -107,3 +107,31 @@ def test_engineering_presets_exclude_software_firms_but_electronics_and_software
     # Elektrik-elektronik ve yazılım, teknoloji firmalarına gerçekten uyar: dışlanmaz.
     assert presets["elektrik_elektronik_muhendisligi"].osm_name_exclude == []
     assert presets["yazilim"].osm_name_exclude == []
+
+
+def test_country_companies_are_marked_listing_only_and_never_sent(session, pdf_path):
+    from src.company_finder.osm_source import SOURCE_OSM_COUNTRY
+    from src.core.models import STATUS_QUEUED
+    from src.sender.smtp_sender import FOREIGN_SENDING_BLOCKED_REASON, send_application
+    from tests.conftest import build_application_row, build_sample_profile
+
+    country = CountryPreset(id="DE", name_tr="Almanya", name_en="Germany")
+    assert OsmCountrySource(MAKINE, country).company_source == SOURCE_OSM_COUNTRY
+
+    app, _ = build_application_row(
+        session, domain="berlin-makina.de", cv_pdf_path=pdf_path, status=STATUS_QUEUED,
+        company_overrides={"source": SOURCE_OSM_COUNTRY},
+    )
+    session.commit()
+
+    sent_calls = []
+
+    def transport(*args, **kwargs):  # hiçbir mail gitmemeli
+        sent_calls.append(args)
+        raise AssertionError("yurt dışı firmaya taşıyıcı çağrıldı")
+
+    result = send_application(session, app, build_sample_profile(), auto_mode=False, transport=transport)
+
+    assert sent_calls == []
+    assert result.sent is False
+    assert result.refused_reason == FOREIGN_SENDING_BLOCKED_REASON
