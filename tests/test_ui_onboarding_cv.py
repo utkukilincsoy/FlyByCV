@@ -91,6 +91,19 @@ def _page(wizard) -> CvPage:
     return wizard.page(od.PAGE_ORDER.index(od.PAGE_CV))
 
 
+@pytest.fixture(autouse=True)
+def _no_blocking_message_boxes(monkeypatch):
+    """Modal QMessageBox testte kimse kapatmadığı için süresiz bekler (takılma). Uyarı
+    çıkarsa testi hemen hatayla bitir; bilerek uyarı bekleyen testler kendi patch'ini yazar."""
+    from PySide6.QtWidgets import QMessageBox
+
+    def _fail(*args, **kwargs):
+        raise AssertionError(f"beklenmeyen uyarı kutusu: {args[1:] if len(args) > 1 else args}")
+
+    monkeypatch.setattr(QMessageBox, "warning", _fail)
+    monkeypatch.setattr(QMessageBox, "critical", _fail)
+
+
 def _choose_mode(page, mode) -> None:
     combo = page.cv_group.cv_mode_combo
     combo.setCurrentIndex(combo.findData(mode))
@@ -158,6 +171,7 @@ def test_own_pdf_with_a_file_is_saved(qtbot, engine, profile_path, session, pick
     wizard = _make_wizard(qtbot, engine, profile_path)
     page = _page(wizard)
 
+    _choose_mode(page, CV_MODE_OWN_PDF)
     page.cv_group.on_select_own_cv()
     assert has_own_cv() is True
     _finish(wizard)
@@ -169,6 +183,7 @@ def test_own_pdf_with_a_file_is_saved(qtbot, engine, profile_path, session, pick
 
 def test_own_pdf_mode_does_not_need_or_touch_a_profile(qtbot, engine, profile_path, pick_pdf):
     wizard = _make_wizard(qtbot, engine, profile_path)
+    _choose_mode(_page(wizard), CV_MODE_OWN_PDF)
     _page(wizard).cv_group.on_select_own_cv()
 
     _finish(wizard)
@@ -265,6 +280,7 @@ def test_corrupt_profile_does_not_block_own_pdf_mode_and_stays_untouched(
 ):
     profile_path.write_text("{ bozuk", encoding="utf-8")
     wizard = _make_wizard(qtbot, engine, profile_path)
+    _choose_mode(_page(wizard), CV_MODE_OWN_PDF)
     _page(wizard).cv_group.on_select_own_cv()
 
     _finish(wizard)
