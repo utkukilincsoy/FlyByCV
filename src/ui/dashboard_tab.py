@@ -42,6 +42,7 @@ from src.ui.daily_report import (
     format_weekly_report_lines,
 )
 from src.ui.problems_data import format_problem_lines, read_recent_problems
+from src.ui.streak_data import build_streak, format_streak_lines
 from src.ui.queue_data import FILTER_FOLLOWUP
 from src.ui.export_data import EXPORT_PERSONAL_DATA_WARNING, default_export_path, write_history_csv
 from src.ui.dashboard_data import (
@@ -144,6 +145,7 @@ class DashboardTab(QWidget):
         self._problems_box, self._problems_label = _section("Son sorunlar", self)
         self._weekly_box, self._weekly_label = _section("Son 7 gün", self)
         self._ats_box, self._ats_label = _section("ATS hazırlığı", self)
+        self._streak_box, self._streak_label = _section("Seri ve rozetler", self)
         self._problems_open_button = QPushButton("Günlük klasörünü aç", self._problems_box)
         self._problems_open_button.setProperty("class", "flat")
         set_icon(self._problems_open_button, "export")
@@ -219,6 +221,7 @@ class DashboardTab(QWidget):
             test_mode = bool(get_setting(session, KEY_TEST_MODE))
             report = build_daily_report(session, now_istanbul().date())
             weekly = build_weekly_report(session, now_istanbul().date())
+            streak = build_streak(session, now_istanbul().date())
 
         self._empty_label.setVisible(not stats.has_data)
         # Gün raporu her zaman görünür: sıfır sayımlar da bilgi verir.
@@ -226,6 +229,8 @@ class DashboardTab(QWidget):
         self._problems_box.setVisible(True)
         self._weekly_box.setVisible(True)
         self._ats_box.setVisible(True)
+        self._streak_box.setVisible(True)
+        self._streak_label.setText("\n".join(format_streak_lines(streak)))
         self._weekly_label.setText("\n".join(format_weekly_report_lines(weekly, test_mode=test_mode)))
         self._ats_label.setText("\n".join(_ats_lines()))
         self._problems_label.setText("\n".join(format_problem_lines(read_recent_problems(log_path()))))

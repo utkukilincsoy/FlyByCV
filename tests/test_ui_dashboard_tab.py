@@ -127,3 +127,9 @@ def test_weekly_and_ats_cards_are_always_visible(qtbot, engine):
     assert tab._weekly_box.isVisible()
     assert tab._ats_box.isVisible()
     assert tab._ats_label.text()  # profil yoksa da bir açıklama var
+
+
+def test_streak_card_is_visible(qtbot, engine):
+    tab = _make_tab(qtbot, engine)
+    assert tab._streak_box.isVisible()
+    assert tab._streak_label.text().startswith("Seri:")
