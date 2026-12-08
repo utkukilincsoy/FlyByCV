@@ -11,6 +11,7 @@ logger = logging.getLogger(__name__)
 
 ICON_COLOR = "#2979ff"  # açık ve koyu temada okunur mavi (tema bilinmiyorsa)
 ICON_COLOR_DISABLED = "#9e9e9e"
+ICON_ON_FILLED = "#FFFFFF"  # dolu (primary/danger) düğme üstünde
 
 #: Temaya göre ikon rengi: koyu zeminde açık mavi, açık zeminde koyu mavi.
 ICON_COLORS = {"dark": "#60A5FA", "light": "#2563EB"}

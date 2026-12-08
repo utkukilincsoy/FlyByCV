@@ -92,6 +92,7 @@ class RepliesTab(QWidget):
 
         self._refresh_button = QPushButton("Yenile", self)
         set_icon(self._refresh_button, "refresh")
+        self._refresh_button.setProperty("class", "flat")
         self._refresh_button.clicked.connect(self.reload)
 
         self._check_now_button = QPushButton("Şimdi kontrol et", self)

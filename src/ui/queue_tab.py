@@ -48,7 +48,7 @@ from src.sender.smtp_sender import resolve_identity
 from src.sender.worker import EVENT_FAILED, EVENT_SENT
 from src.ui.empty_state import QUEUE_EMPTY_TEXT, should_show_empty_hint
 from src.ui.empty_state_widget import EmptyStateWidget
-from src.ui.icons import set_icon
+from src.ui.icons import ICON_ON_FILLED, set_icon
 from src.ui.jobs import QueueRunJobResult, SendJobResult, queue_run_job, send_one_job
 from src.ui.queue_data import (
     STATUS_FILTER_CHOICES,
@@ -95,6 +95,7 @@ class QueueTab(QWidget):
 
         self._refresh_button = QPushButton("Yenile", self)
         set_icon(self._refresh_button, "refresh")
+        self._refresh_button.setProperty("class", "flat")
         self._refresh_button.clicked.connect(self.reload)
 
         top_row = QHBoxLayout()
@@ -133,7 +134,8 @@ class QueueTab(QWidget):
         button_row.addStretch(1)
 
         self._start_button = QPushButton("Gönderimi başlat", self)
-        set_icon(self._start_button, "start")
+        set_icon(self._start_button, "start", ICON_ON_FILLED)
+        self._start_button.setProperty("class", "primary")
         self._start_button.clicked.connect(self._on_start_queue_run)
 
         self._stop_button = QPushButton("Durdur", self)

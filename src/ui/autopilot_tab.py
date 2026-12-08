@@ -52,7 +52,7 @@ from src.ui.autopilot_data import (
     format_stop_reason_text,
 )
 from src.ui.companies_tab import CompaniesTab
-from src.ui.icons import set_icon
+from src.ui.icons import ICON_ON_FILLED, set_icon
 from src.ui.jobs import AutopilotRunJobResult, autopilot_run_job
 from src.ui.queue_data import format_countdown
 from src.ui.queue_tab import QueueTab
@@ -102,7 +102,8 @@ class AutopilotTab(QWidget):
         self._test_mode_banner.setVisible(False)
 
         self._start_button = QPushButton("Başlat", self)
-        set_icon(self._start_button, "start")
+        set_icon(self._start_button, "start", ICON_ON_FILLED)
+        self._start_button.setProperty("class", "primary")
         self._start_button.setStyleSheet(_BIG_BUTTON_STYLE)
         self._start_button.clicked.connect(self._on_start)
 

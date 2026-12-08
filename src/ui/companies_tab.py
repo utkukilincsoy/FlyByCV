@@ -36,7 +36,7 @@ from src.ui.empty_state_widget import EmptyStateWidget
 from src.ui.companies_model import CompanySearchProxy, CompanyTableModel
 from src.ui.company_data import FILTER_OPTIONS, ids_missing_email, ids_ready_for_application, load_company_rows
 from src.ui.dialogs import AddCompanyDialog, CompanyDetailDialog, ImportReportDialog
-from src.ui.icons import get_icon, set_icon
+from src.ui.icons import ICON_ON_FILLED, get_icon, set_icon
 from src.ui.jobs import BuildJobResult, EnrichJobResult, ImportJobResult, build_job, enrich_job, import_job
 from src.ui.workers import JobWorker, run_with_progress
 
@@ -80,7 +80,8 @@ class CompaniesTab(QWidget):
         self._enrich_selected_button.clicked.connect(self._on_enrich_selected)
 
         self._build_button = QPushButton("Başvuru hazırla", self)
-        set_icon(self._build_button, "prepare")
+        set_icon(self._build_button, "prepare", ICON_ON_FILLED)
+        self._build_button.setProperty("class", "primary")
         self._build_button.clicked.connect(self._on_build_applications)
 
         button_row = QHBoxLayout()
