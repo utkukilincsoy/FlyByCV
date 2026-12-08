@@ -36,5 +36,22 @@
   "osm_tags": [
     "office=engineer",
     "office=construction_company"
+  ],
+  "osm_name_exclude": [
+    "yazılım",
+    "yazilim",
+    "software",
+    "bilişim",
+    "bilisim",
+    "bilgisayar",
+    "web",
+    "dijital",
+    "digital",
+    "siber",
+    "cyber",
+    "yapay zeka",
+    "oyun",
+    "game",
+    "e-ticaret"
   ]
 }

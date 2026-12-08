@@ -98,3 +98,12 @@ def test_name_exclusion_drops_software_firms_from_machinery_search(tmp_path):
 
     assert "Yılmaz Makine İmalat" in names
     assert "Atlas Yazılım Ltd" not in names
+
+
+def test_engineering_presets_exclude_software_firms_but_electronics_and_software_do_not():
+    presets = load_profession_presets()
+    for pid in ("makine_muhendisligi", "endustri_muhendisligi", "insaat_muhendisligi", "kimya_gida_muhendisligi"):
+        assert "yazılım" in presets[pid].osm_name_exclude, pid
+    # Elektrik-elektronik ve yazılım, teknoloji firmalarına gerçekten uyar: dışlanmaz.
+    assert presets["elektrik_elektronik_muhendisligi"].osm_name_exclude == []
+    assert presets["yazilim"].osm_name_exclude == []
