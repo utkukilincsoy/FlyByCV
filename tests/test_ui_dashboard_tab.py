@@ -139,3 +139,23 @@ def test_insight_card_is_visible_and_states_insufficient_data(qtbot, engine):
     tab = _make_tab(qtbot, engine)
     assert tab._insight_box.isVisible()
     assert "henüz gönderilmiş başvuru yok" in tab._insight_label.text()
+
+
+def test_every_dashboard_card_is_placed_in_the_layout(qtbot, engine):
+    """Kart oluşturulup düzene eklenmezse ekranda görünmez, üst köşede boş çerçeve kalır."""
+    from PySide6.QtWidgets import QFrame
+
+    tab = _make_tab(qtbot, engine)
+
+    def in_layout(widget, layout):
+        for i in range(layout.count()):
+            item = layout.itemAt(i)
+            if item.widget() is widget:
+                return True
+            if item.layout() is not None and in_layout(widget, item.layout()):
+                return True
+        return False
+
+    cards = [child for child in tab.findChildren(QFrame) if child.parent() is tab]
+    orphans = [c for c in cards if not in_layout(c, tab.layout())]
+    assert orphans == []

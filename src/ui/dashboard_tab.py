@@ -205,7 +205,11 @@ class DashboardTab(QWidget):
         grid = QGridLayout()
         grid.setSpacing(8)
         for index, box in enumerate(
-            (self._companies_box, self._status_box, self._reply_box, self._funnel_box, self._stage_box)
+            (
+                self._companies_box, self._status_box, self._reply_box, self._funnel_box, self._stage_box,
+                self._report_box, self._weekly_box, self._streak_box, self._insight_box,
+                self._ats_box, self._problems_box,
+            )
         ):
             grid.addWidget(box, index // 2, index % 2)
         layout.addLayout(grid)
