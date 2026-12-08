@@ -185,6 +185,12 @@ class RepliesTab(QWidget):
     def _on_selection_changed(self, *_args: Any) -> None:
         self._refresh_preview(self._selected_row())
 
+    def show_category(self, category: str) -> None:
+        """Kategori süzgecini verilen değere ayarlar (yalnızca görünüm; Özet kartı gezinmesi)."""
+        index = self._filter_box.findData(category)
+        if index >= 0:
+            self._filter_box.setCurrentIndex(index)
+
     def _on_filter_changed(self, index: int) -> None:
         self._proxy.set_category_filter(self._filter_box.itemData(index))
 

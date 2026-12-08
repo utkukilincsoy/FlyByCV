@@ -8,6 +8,7 @@ Salt okuma bir sekme -- açılışta ve "Yenile"ye basınca kendi kısa ömürl�
 from pathlib import Path
 from typing import Optional
 
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QFileDialog,
     QFrame,
@@ -22,9 +23,10 @@ from PySide6.QtWidgets import (
 from sqlalchemy.engine import Engine
 
 from src.core.db import get_session
-from src.core.models import STATUS_QUEUED
+from src.core.models import REPLY_PENDING, STATUS_QUEUED
 from src.ui.icons import set_icon
 from src.ui.empty_state_widget import EmptyStateWidget
+from src.ui.queue_data import FILTER_FOLLOWUP
 from src.ui.export_data import EXPORT_PERSONAL_DATA_WARNING, default_export_path, write_history_csv
 from src.ui.dashboard_data import (
     EMPTY_STATE_TEXT,
@@ -33,7 +35,10 @@ from src.ui.dashboard_data import (
     format_reply_lines,
     format_status_lines,
     load_dashboard_stats,
+    NOTHING_TODO_TEXT,
     format_stage_lines,
+    format_today_lines,
+    load_today_todo,
     load_funnel_stats,
     load_stage_counts,
 )
@@ -73,6 +78,10 @@ def _tile(title: str, parent: QWidget) -> tuple[QFrame, QLabel]:
 class DashboardTab(QWidget):
     """Dashboard sekmesi: üst tarafta "Yenile", altında üç kutu ya da boş durum mesajı."""
 
+    #: "Bugün ne yapmalıyım?" düğmeleri: yalnızca gezinme (MainWindow sekmeyi/süzgeci açar).
+    queue_requested = Signal(str)  # Onay Kuyruğu durum süzgeci değeri
+    replies_requested = Signal(str)  # Cevaplar kategori süzgeci değeri
+
     def __init__(self, engine: Engine, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         self._engine = engine
@@ -93,6 +102,31 @@ class DashboardTab(QWidget):
         self._reply_box, self._reply_label = _section("Gelen cevaplar", self)
         self._funnel_box, self._funnel_label = _section("Başvuru hunisi", self)
         self._stage_box, self._stage_label = _section("Aşama dağılımı", self)
+
+        self._today_box = QFrame(self)
+        self._today_box.setProperty("class", "card")
+        today_title = QLabel("Bugün ne yapmalıyım?", self._today_box)
+        today_title.setStyleSheet("font-size: 15px; font-weight: bold;")
+        self._today_label = QLabel(self._today_box)
+        self._today_label.setWordWrap(True)
+        self._today_queue_button = QPushButton("Onay bekleyenlere git", self._today_box)
+        self._today_followup_button = QPushButton("Takip edilecekleri göster", self._today_box)
+        self._today_replies_button = QPushButton("Cevaplara git", self._today_box)
+        set_icon(self._today_queue_button, "send")
+        set_icon(self._today_followup_button, "followup")
+        set_icon(self._today_replies_button, "tab_replies")
+        self._today_queue_button.clicked.connect(lambda: self.queue_requested.emit(STATUS_QUEUED))
+        self._today_followup_button.clicked.connect(lambda: self.queue_requested.emit(FILTER_FOLLOWUP))
+        self._today_replies_button.clicked.connect(lambda: self.replies_requested.emit(REPLY_PENDING))
+        today_layout = QVBoxLayout(self._today_box)
+        today_layout.setSpacing(8)
+        today_layout.addWidget(today_title)
+        today_layout.addWidget(self._today_label)
+        today_buttons = QHBoxLayout()
+        for button in (self._today_queue_button, self._today_followup_button, self._today_replies_button):
+            today_buttons.addWidget(button)
+        today_buttons.addStretch(1)
+        today_layout.addLayout(today_buttons)
 
         self._tile_boxes: list[QFrame] = []
         self._tile_values: dict[str, QLabel] = {}
@@ -115,6 +149,7 @@ class DashboardTab(QWidget):
         button_row.addStretch(1)
         layout.addLayout(button_row)
         layout.addWidget(self._empty_label)
+        layout.addWidget(self._today_box)
         layout.addLayout(tile_row)
         grid = QGridLayout()
         grid.setSpacing(8)
@@ -133,11 +168,12 @@ class DashboardTab(QWidget):
             stats = load_dashboard_stats(session)
             funnel = load_funnel_stats(session)
             stage_counts = load_stage_counts(session)
+            todo = load_today_todo(session)
 
         self._empty_label.setVisible(not stats.has_data)
         for box in (
             self._companies_box, self._status_box, self._reply_box, self._funnel_box, self._stage_box,
-            *self._tile_boxes,
+            self._today_box, *self._tile_boxes,
         ):
             box.setVisible(stats.has_data)
         if not stats.has_data:
@@ -147,6 +183,10 @@ class DashboardTab(QWidget):
         self._status_label.setText("\n".join(format_status_lines(stats)))
         self._reply_label.setText("\n".join(format_reply_lines(stats)))
         self._funnel_label.setText("\n".join(format_funnel_lines(funnel)))
+        self._today_label.setText("\n".join(format_today_lines(todo)) if todo.total else NOTHING_TODO_TEXT)
+        self._today_queue_button.setEnabled(todo.queued_for_approval > 0)
+        self._today_followup_button.setEnabled(todo.followups_due > 0)
+        self._today_replies_button.setEnabled(todo.unclassified_replies > 0)
         self._stage_label.setText("\n".join(format_stage_lines(stage_counts)))
         self._tile_values["companies"].setText(str(stats.total_companies))
         self._tile_values["sent"].setText(str(funnel.sent))

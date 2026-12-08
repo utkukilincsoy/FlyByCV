@@ -109,3 +109,39 @@ def test_load_stage_counts_reads_application_stage(session, pdf_path):
     counts = load_stage_counts(session)
     assert counts["offer"] == 1
     assert counts[None] == 1
+
+
+def test_load_today_todo_counts_queue_followups_and_unclassified(session, pdf_path):
+    from datetime import timedelta
+
+    from src.core.models import CLASSIFIED_BY_USER, REPLY_PENDING, utcnow
+    from src.ui.dashboard_data import format_today_lines, load_today_todo
+
+    build_application_row(session, domain="q.com", cv_pdf_path=pdf_path)  # onay bekleyen
+    old, _ = build_application_row(
+        session, domain="old.com", cv_pdf_path=pdf_path, status=STATUS_SENT,
+        sent_at=utcnow() - timedelta(days=30),
+    )
+    replied, _ = build_application_row(
+        session, domain="rep.com", cv_pdf_path=pdf_path, status=STATUS_SENT,
+        sent_at=utcnow() - timedelta(days=30),
+    )
+    build_email_reply(session, application_id=replied.id, message_id="m1")  # pending, otomatik
+    build_email_reply(
+        session, application_id=replied.id, message_id="m2", classified_by=CLASSIFIED_BY_USER,
+        category=REPLY_PENDING,
+    )
+    session.commit()
+
+    todo = load_today_todo(session)
+    assert todo.queued_for_approval == 1
+    assert todo.followups_due == 1  # yalnızca old.com; rep.com cevap aldı
+    assert todo.unclassified_replies == 1
+    assert todo.total == 3
+    assert format_today_lines(todo)[0] == "Onay bekleyen başvuru: 1"
+
+
+def test_load_today_todo_empty(session):
+    from src.ui.dashboard_data import load_today_todo
+
+    assert load_today_todo(session).total == 0

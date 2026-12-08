@@ -129,6 +129,8 @@ class MainWindow(QMainWindow):
         self.settings_tab.settings_saved.connect(self.autopilot_tab.refresh_source_preview)
         self.settings_tab.update_available.connect(self.update_banner.show_update)
         self.settings_tab.restore_requested.connect(self._on_restore_requested)
+        self.dashboard_tab.queue_requested.connect(self._show_queue_filter)
+        self.dashboard_tab.replies_requested.connect(self._show_replies_category)
 
         tabs: list[tuple[str, QWidget]] = [
             (TAB_TITLES[0], self.autopilot_tab),
@@ -258,6 +260,16 @@ class MainWindow(QMainWindow):
         if not relaunch():
             QMessageBox.warning(self, RESTORE_TITLE, MANUAL_RESTART_TEXT)
         QApplication.quit()
+
+    def _show_queue_filter(self, choice: str) -> None:
+        """Özet kartı: Onay Kuyruğu'nu verilen süzgeçle açar (sekme geçişi `_on_tab_changed`
+        üzerinden gider, yani kaydedilmemiş değişiklik onayı aynen çalışır)."""
+        self.queue_tab.show_filter(choice)
+        self.tab_widget.setCurrentIndex(TAB_TITLES.index("Onay Kuyruğu"))
+
+    def _show_replies_category(self, category: str) -> None:
+        self.replies_tab.show_category(category)
+        self.tab_widget.setCurrentIndex(TAB_TITLES.index("Cevaplar"))
 
     def _show_autopilot_tab(self) -> None:
         """Kurulum sihirbazının "Otopilot'a git" düğmesi (Ayarlar'dan yeniden açıldıysa)."""

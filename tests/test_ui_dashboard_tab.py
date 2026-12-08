@@ -65,3 +65,21 @@ def test_dashboard_tab_shows_stage_distribution_and_tiles(qtbot, engine, pdf_pat
     assert "Teklif: 1" in tab._stage_label.text()
     assert tab._tile_values["companies"].text() == "1"
     assert tab._refresh_button.property("class") == "flat"
+
+
+def test_today_card_buttons_emit_navigation_signals(qtbot, engine, pdf_path):
+    from src.core.models import REPLY_PENDING
+
+    with get_session(engine) as session:
+        build_application_row(session, domain="acme.com", cv_pdf_path=pdf_path)
+        session.commit()
+    tab = _make_tab(qtbot, engine)
+
+    assert "Onay bekleyen başvuru: 1" in tab._today_label.text()
+    assert tab._today_queue_button.isEnabled()
+    assert not tab._today_followup_button.isEnabled()
+    assert not tab._today_replies_button.isEnabled()
+    with qtbot.waitSignal(tab.queue_requested) as blocker:
+        tab._today_queue_button.click()
+    assert blocker.args == ["queued"]
+    assert REPLY_PENDING == "pending"

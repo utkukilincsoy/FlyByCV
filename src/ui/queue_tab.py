@@ -201,6 +201,12 @@ class QueueTab(QWidget):
         """Tablonun kaynak modeli (ana pencere sekme başlığındaki sayı için)."""
         return self._model
 
+    def show_filter(self, choice: str) -> None:
+        """Durum süzgecini verilen değere ayarlar (yalnızca görünüm; Özet kartı gezinmesi)."""
+        index = self._filter_box.findData(choice)
+        if index >= 0:
+            self._filter_box.setCurrentIndex(index)
+
     def focus_search(self) -> None:
         """Ctrl+F: arama kutusuna odaklanır ve içeriğini seçer."""
         self._search_edit.setFocus()

@@ -19,7 +19,9 @@ from src.core.models import (
     STATUS_REJECTED,
     STATUS_SENDING,
     STATUS_SENT,
+    CLASSIFIED_BY_USER,
     REPLY_BOUNCE,
+    REPLY_PENDING,
     Application,
     BlockedDomain,
     Company,
@@ -28,6 +30,7 @@ from src.core.models import (
 )
 from src.inbox.categories import REPLY_LABELS_TR
 from src.ui.company_data import STATUS_LABELS_TR
+from src.ui.queue_data import is_followup_due, load_application_rows
 from src.ui.stage_data import (
     STAGE_INTERVIEW,
     STAGE_LABELS_TR,
@@ -181,3 +184,42 @@ def load_stage_counts(session: Session) -> dict[Optional[str], int]:
 
 def format_stage_lines(counts: dict[Optional[str], int]) -> list[str]:
     return [f"{STAGE_LABELS_TR[stage]}: {counts.get(stage, 0)}" for stage in STAGE_DISTRIBUTION_ORDER]
+
+
+@dataclass(frozen=True)
+class TodayTodo:
+    """"Bugün ne yapmalıyım?" kartının sayıları (salt okunur, hiçbir şey yazmaz/göndermez)."""
+
+    queued_for_approval: int
+    followups_due: int
+    unclassified_replies: int
+
+    @property
+    def total(self) -> int:
+        return self.queued_for_approval + self.followups_due + self.unclassified_replies
+
+
+NOTHING_TODO_TEXT = "Bugün için bekleyen bir iş yok."
+
+
+def load_today_todo(session: Session, now: Optional[datetime] = None) -> TodayTodo:
+    """Onay bekleyen başvurular, takibi gelenler (`is_followup_due`) ve sınıflanmamış
+    ("Bekliyor/Süreçte", kullanıcı elle düzeltmemiş) cevaplar."""
+    moment = now or utcnow()
+    rows = load_application_rows(session)
+    replies = session.exec(select(EmailReply.category, EmailReply.classified_by)).all()
+    return TodayTodo(
+        queued_for_approval=sum(1 for row in rows if row.status == STATUS_QUEUED),
+        followups_due=sum(1 for row in rows if is_followup_due(row, now=moment)),
+        unclassified_replies=sum(
+            1 for category, by in replies if category == REPLY_PENDING and by != CLASSIFIED_BY_USER
+        ),
+    )
+
+
+def format_today_lines(todo: TodayTodo) -> list[str]:
+    return [
+        f"Onay bekleyen başvuru: {todo.queued_for_approval}",
+        f"Takibi gelen başvuru: {todo.followups_due}",
+        f"Sınıflanmamış cevap: {todo.unclassified_replies}",
+    ]

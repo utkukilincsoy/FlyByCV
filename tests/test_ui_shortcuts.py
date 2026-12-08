@@ -64,3 +64,14 @@ def test_tab_tooltips_show_turkish_shortcut_hints(qtbot, engine, tmp_path):
     assert "Ctrl+F: ara" in window.tab_widget.tabToolTip(1)
     assert window.tab_widget.tabToolTip(5) == "Ayarlar (Ctrl+6)"
     assert tab_tooltip(6).startswith("Özet (Ctrl+7)")
+
+
+def test_dashboard_today_card_navigates_to_queue_and_replies(qtbot, engine, tmp_path):
+    window = _window(qtbot, engine, tmp_path)
+    window.dashboard_tab.queue_requested.emit("followup")
+    assert window.tab_widget.currentIndex() == TAB_TITLES.index("Onay Kuyruğu")
+    assert window.queue_tab._filter_box.currentData() == "followup"
+
+    window.dashboard_tab.replies_requested.emit("pending")
+    assert window.tab_widget.currentIndex() == TAB_TITLES.index("Cevaplar")
+    assert window.replies_tab._filter_box.currentData() == "pending"
