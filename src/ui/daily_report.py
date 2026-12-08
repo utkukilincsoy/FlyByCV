@@ -81,3 +81,48 @@ def format_daily_report_lines(report: DailyReport, *, test_mode: Optional[bool] 
         f"Teslim edilemeyen: {report.bounced}",
         f"Gelen cevap: {report.replies} (mülakat: {report.interview_replies})",
     ]
+
+
+@dataclass(frozen=True)
+class WeeklyReport:
+    start: date
+    end: date  # dahil
+    sent: int
+    test_sent: int
+    bounced: int
+    replies: int
+    interview_replies: int
+
+
+def build_weekly_report(session: Session, end_day: date, days: int = 7) -> WeeklyReport:
+    """`end_day` dahil olmak üzere son `days` günün toplamı (her gün Türkiye gününe göre)."""
+    start_day = end_day - timedelta(days=days - 1)
+    sent = test_sent = bounced = replies = interview = 0
+    current = start_day
+    while current <= end_day:
+        day_report = build_daily_report(session, current)
+        sent += day_report.sent
+        test_sent += day_report.test_sent
+        bounced += day_report.bounced
+        replies += day_report.replies
+        interview += day_report.interview_replies
+        current += timedelta(days=1)
+    return WeeklyReport(start_day, end_day, sent, test_sent, bounced, replies, interview)
+
+
+def format_weekly_report_lines(report: WeeklyReport, *, test_mode: Optional[bool] = None) -> list[str]:
+    title = (
+        f"Son 7 gün — {report.start.strftime('%d.%m')}–{report.end.strftime('%d.%m.%Y')}"
+    )
+    if test_mode is True:
+        sent_line = f"Test maili: {report.test_sent} (yalnızca kendi adresine)"
+    elif test_mode is False:
+        sent_line = f"Gönderilen başvuru: {report.sent}"
+    else:
+        sent_line = f"Gönderilen: {report.sent} · Test maili: {report.test_sent}"
+    return [
+        title,
+        sent_line,
+        f"Teslim edilemeyen: {report.bounced}",
+        f"Gelen cevap: {report.replies} (mülakat: {report.interview_replies})",
+    ]

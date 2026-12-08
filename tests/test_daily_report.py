@@ -68,3 +68,22 @@ def test_format_in_real_mode_shows_sent_line():
     assert lines[1] == "Gönderilen başvuru: 4"
     assert lines[2] == "Teslim edilemeyen: 1"
     assert lines[3] == "Gelen cevap: 2 (mülakat: 1)"
+
+
+def test_weekly_report_sums_seven_istanbul_days(session, pdf_path):
+    from src.ui.daily_report import build_weekly_report, format_weekly_report_lines
+
+    end = date(2026, 12, 8)
+    inside = _utc_at(date(2026, 12, 2), 10)  # 7 günün ilki
+    outside = _utc_at(date(2026, 12, 1), 10)  # kapsam dışı
+    build_application_row(session, domain="h1.com", cv_pdf_path=pdf_path, status=STATUS_SENT, sent_at=inside)
+    build_application_row(session, domain="h2.com", cv_pdf_path=pdf_path, status=STATUS_SENT, sent_at=outside)
+    session.commit()
+
+    weekly = build_weekly_report(session, end, days=7)
+
+    assert weekly.start == date(2026, 12, 2)
+    assert weekly.sent == 1
+    lines = format_weekly_report_lines(weekly, test_mode=False)
+    assert lines[0] == "Son 7 gün — 02.12–08.12.2026"
+    assert lines[1] == "Gönderilen başvuru: 1"
