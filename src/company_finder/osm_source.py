@@ -42,6 +42,7 @@ from src.company_finder.site_crawler import USER_AGENT
 from src.core.cities import CityPreset
 from src.core.models import normalize_domain
 from src.core.paths import data_dir
+from src.core.countries import CountryPreset
 from src.core.professions import ProfessionPreset
 
 logger = logging.getLogger(__name__)
@@ -107,6 +108,24 @@ def build_query(tags: list[str], bbox: tuple[float, float, float, float]) -> str
         clauses.append(f'  nwr["{key}"="{value}"][~"{CONTACT_KEY_REGEX}"~"."]{area};')
     body = "\n".join(clauses)
     return f"[out:json][timeout:{QUERY_TIMEOUT_SECONDS}];\n(\n{body}\n);\nout tags;"
+
+
+def build_country_query(tags: list[str], country_iso2: str) -> str:
+    """Yurt dışı: ülke sınırı (OSM `ISO3166-1` alanı) içinde, `website`'i olan kayıtlar.
+
+    Ülke bbox'ı yerine idari alan kullanılır: dikdörtgen bbox komşu ülkeleri de kapsar ve
+    büyük alanda Overpass zaman aşımına girer.
+    """
+    clauses = []
+    for tag in tags:
+        key, _, value = tag.partition("=")
+        clauses.append(f'  nwr["{key}"="{value}"][~"{CONTACT_KEY_REGEX}"~"."](area.searchArea);')
+    body = "\n".join(clauses)
+    return (
+        f'[out:json][timeout:{QUERY_TIMEOUT_SECONDS}];\n'
+        f'area["ISO3166-1"="{country_iso2}"][admin_level=2]->.searchArea;\n'
+        f"(\n{body}\n);\nout tags;"
+    )
 
 
 # --- Önbellek -------------------------------------------------------------------------------
@@ -311,7 +330,7 @@ class OsmSource:
     def __init__(
         self,
         profession: ProfessionPreset,
-        city: CityPreset,
+        city: Optional[CityPreset],
         *,
         client: Optional[httpx.Client] = None,
         cache_directory: Optional[Path] = None,
@@ -330,11 +349,20 @@ class OsmSource:
 
     @property
     def name(self) -> str:
-        return f"OpenStreetMap ({self._city.name_tr})"
+        return f"OpenStreetMap ({self._scope_label()})"
 
     @property
     def state_key(self) -> str:
-        return f"osm:{self._profession.id}|{self._city.id}"
+        return f"osm:{self._profession.id}|{self._scope_id()}"
+
+    def _scope_label(self) -> str:
+        return self._city.name_tr
+
+    def _scope_id(self) -> str:
+        return self._city.id
+
+    def _build_query(self) -> str:
+        return build_query(list(self._profession.osm_tags or []), self._city.bbox)
 
     @property
     def company_source(self) -> str:
@@ -351,13 +379,12 @@ class OsmSource:
         if elements is None:
             self.failed = True
             return
-        yield from leads_from_elements(elements, self._city.name_tr)
+        yield from leads_from_elements(elements, self._scope_label())
 
     def _load_elements(self, sleeper: Callable[[float], None]) -> Optional[list[dict[str, Any]]]:
-        tags = list(self._profession.osm_tags or [])
-        query = build_query(tags, self._city.bbox)
+        query = self._build_query()
         directory = self._cache_directory if self._cache_directory is not None else cache_dir()
-        path = _cache_path(self._profession.id, self._city.id, query, directory)
+        path = _cache_path(self._profession.id, self._scope_id(), query, directory)
         now = self._now()
         cached = _read_cache(path, now)
         if cached is not None:
@@ -370,6 +397,32 @@ class OsmSource:
             return None
         _write_cache(path, elements, now)
         return elements
+
+
+class OsmCountrySource(OsmSource):
+    """Yurt dışı ülke için OSM kaynağı (meslek × ülke). Şehir kaynağıyla aynı arayüz;
+    kimliği `country:<ISO>` önekiyle ayrılır, böylece şehir durumlarıyla çakışmaz."""
+
+    def __init__(
+        self,
+        profession: ProfessionPreset,
+        country: "CountryPreset",
+        *,
+        client: Optional[httpx.Client] = None,
+        cache_directory: Optional[Path] = None,
+        now: Callable[[], datetime] = datetime.now,
+    ) -> None:
+        super().__init__(profession, None, client=client, cache_directory=cache_directory, now=now)
+        self._country = country
+
+    def _scope_label(self) -> str:
+        return self._country.name_tr
+
+    def _scope_id(self) -> str:
+        return f"country:{self._country.id}"
+
+    def _build_query(self) -> str:
+        return build_country_query(list(self._profession.osm_tags or []), self._country.id)
 
 
 def import_osm_leads(session, leads: Iterator[OsmLead]) -> ImportReport:

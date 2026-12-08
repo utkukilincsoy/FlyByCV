@@ -1,0 +1,82 @@
+"""Yurt dışı ülke keşfi: ülke sorgusu, kimlik çakışmazlığı ve kaynak seçimi (ağ yok)."""
+from src.company_finder.osm_source import OsmCountrySource, build_country_query, build_query
+from src.core.countries import CountryPreset, load_countries
+from src.core.professions import load_profession_presets
+
+MAKINE = load_profession_presets()["makine_muhendisligi"]
+
+
+def test_country_query_uses_iso_area_not_bbox():
+    query = build_country_query(["office=engineer"], "DE")
+    assert 'area["ISO3166-1"="DE"][admin_level=2]->.searchArea;' in query
+    assert '(area.searchArea)' in query
+    assert "bbox" not in query
+
+
+def test_city_query_is_unchanged_by_country_support():
+    bbox = (28.9, 40.8, 29.5, 41.3)
+    assert "[out:json]" in build_query(["office=engineer"], bbox)
+    assert "area[" not in build_query(["office=engineer"], bbox)
+
+
+def test_country_source_has_distinct_state_key_from_cities():
+    country = CountryPreset(id="DE", name_tr="Almanya", name_en="Germany")
+    source = OsmCountrySource(MAKINE, country)
+    assert source.state_key == "osm:makine_muhendisligi|country:DE"
+    assert source.name == "OpenStreetMap (Almanya)"
+
+
+def test_countries_preset_loads_with_turkish_and_english_names():
+    countries = load_countries()
+    assert countries["DE"].name_tr == "Almanya"
+    assert countries["NL"].name_en == "Netherlands"
+
+
+def test_country_checklist_round_trips_selection(qtbot):
+    from src.core.countries import load_countries
+    from src.ui.settings_data import default_form
+    from src.ui.settings_groups.sources_group import SourcesGroup
+
+    group = SourcesGroup(cities={}, profession_presets={})
+    qtbot.addWidget(group)
+    form = default_form()
+    group.set_values(type(form)(**{**form.__dict__, "autopilot_countries": ["DE", "NL"]}))
+
+    assert sorted(group.selected_countries()) == ["DE", "NL"]
+    assert set(group.selected_countries()) <= set(load_countries())
+
+
+def test_unknown_country_code_is_rejected_on_save():
+    from src.ui.settings_data import default_form, validate_form
+
+    form = default_form()
+    errors = validate_form(type(form)(**{**form.__dict__, "autopilot_countries": ["XX"]}))
+    assert any("Bilinmeyen ülke kodu" in e for e in errors)
+
+
+def test_selected_countries_become_discovery_sources_without_a_city(session):
+    from src.autopilot import runner
+    from src.core.settings import KEY_AUTOPILOT_COUNTRIES, KEY_PROFESSION, KEY_USE_OSM, set_setting
+
+    set_setting(session, KEY_PROFESSION, "makine_muhendisligi")
+    set_setting(session, KEY_USE_OSM, True)
+    set_setting(session, KEY_AUTOPILOT_COUNTRIES, ["DE", "NL"])
+    session.commit()
+
+    sources = runner.resolve_discovery_sources(session)
+
+    keys = {s.state_key for s in sources if isinstance(s, OsmCountrySource)}
+    assert keys == {"osm:makine_muhendisligi|country:DE", "osm:makine_muhendisligi|country:NL"}
+    assert not any(getattr(s, "_city", None) is not None and s.name.startswith("OpenStreetMap (Ankara") for s in sources)
+
+
+def test_countries_are_ignored_when_osm_is_off(session):
+    from src.autopilot import runner
+    from src.core.settings import KEY_AUTOPILOT_COUNTRIES, KEY_PROFESSION, KEY_USE_OSM, set_setting
+
+    set_setting(session, KEY_PROFESSION, "makine_muhendisligi")
+    set_setting(session, KEY_USE_OSM, False)
+    set_setting(session, KEY_AUTOPILOT_COUNTRIES, ["DE"])
+    session.commit()
+
+    assert not any(isinstance(s, OsmCountrySource) for s in runner.resolve_discovery_sources(session))

@@ -103,7 +103,7 @@ from src.company_finder.google_places import (
     places_sources,
     requests_this_month,
 )
-from src.company_finder.osm_source import OsmSource
+from src.company_finder.osm_source import OsmCountrySource, OsmSource
 from src.company_finder.places_cost import PlacesCostEstimate, estimate_places_cost, load_places_pricing
 from src.company_finder.source_selector import (
     SOURCE_GOOGLE_PLACES,
@@ -115,6 +115,7 @@ from src.company_finder.source_selector import (
 from src.company_finder.teknokent_source import TEKNOKENT_SOURCES
 from src.core import secrets
 from src.core.cities import CityPreset, load_cities
+from src.core.countries import load_countries
 from src.core.mail_providers import resolve_mail_connection
 from src.core.blocklist import is_company_blocked
 from src.core.models import Application, Company, STATUS_APPROVED, STATUS_QUEUED
@@ -123,6 +124,7 @@ from src.core.custom_profession import resolve_profession
 from src.core.professions import ProfessionPreset
 from src.core.settings import (
     KEY_AUTOPILOT_CITY,
+    KEY_AUTOPILOT_COUNTRIES,
     KEY_DAILY_LIMIT,
     KEY_DISCOVERY_STATE,
     KEY_PAUSE_REASON,
@@ -245,9 +247,10 @@ def resolve_discovery_sources(session: Session) -> list[DiscoverySource]:
     """
     profession = resolve_profession(session)
     city = get_setting(session, KEY_AUTOPILOT_CITY) or None
+    countries = _country_sources(session, profession)
     if profession is None or city is None:
         logger.info("Meslek/şehir seçilmemiş; keşif eskisi gibi tüm teknokent kaynaklarını kullanıyor")
-        return list(TEKNOKENT_SOURCES)
+        return list(TEKNOKENT_SOURCES) + countries
     selected = select_sources(profession, city, load_source_settings(session), load_cities())
 
     sources: list[DiscoverySource] = []
@@ -260,7 +263,18 @@ def resolve_discovery_sources(session: Session) -> list[DiscoverySource]:
             sources.extend(_build_places_sources(session, profession, load_cities()[city]))
         else:
             logger.info(f"Keşif kaynağı {source_id!r} bilinmiyor, atlandı")
-    return sources
+    return sources + countries
+
+
+def _country_sources(session: Session, profession: Optional[ProfessionPreset]) -> list[DiscoverySource]:
+    """Ayarlardaki ülkeler için OSM ülke kaynakları (meslek paketinde osm_tags ve OSM açıksa)."""
+    if profession is None or not profession.osm_tags:
+        return []
+    if not load_source_settings(session).use_osm:
+        return []
+    known = load_countries()
+    chosen = get_setting(session, KEY_AUTOPILOT_COUNTRIES) or []
+    return [OsmCountrySource(profession, known[iso]) for iso in chosen if iso in known]
 
 
 def _build_places_sources(

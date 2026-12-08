@@ -1,0 +1,18 @@
+{
+  "countries": [
+    {"id": "DE", "name_tr": "Almanya", "name_en": "Germany"},
+    {"id": "NL", "name_tr": "Hollanda", "name_en": "Netherlands"},
+    {"id": "BE", "name_tr": "Belçika", "name_en": "Belgium"},
+    {"id": "FR", "name_tr": "Fransa", "name_en": "France"},
+    {"id": "AT", "name_tr": "Avusturya", "name_en": "Austria"},
+    {"id": "CH", "name_tr": "İsviçre", "name_en": "Switzerland"},
+    {"id": "GB", "name_tr": "Birleşik Krallık", "name_en": "United Kingdom"},
+    {"id": "IE", "name_tr": "İrlanda", "name_en": "Ireland"},
+    {"id": "SE", "name_tr": "İsveç", "name_en": "Sweden"},
+    {"id": "PL", "name_tr": "Polonya", "name_en": "Poland"},
+    {"id": "US", "name_tr": "ABD", "name_en": "United States"},
+    {"id": "CA", "name_tr": "Kanada", "name_en": "Canada"},
+    {"id": "AE", "name_tr": "Birleşik Arap Emirlikleri", "name_en": "United Arab Emirates"},
+    {"id": "AZ", "name_tr": "Azerbaycan", "name_en": "Azerbaijan"}
+  ]
+}

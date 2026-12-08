@@ -8,7 +8,7 @@ yalnızca bu fonksiyonları çağıran ince bir kabuktur.
 onlar yalnızca `src/core/secrets.py` (keyring) üzerinden, forma hiç uğramadan yazılır.
 """
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
@@ -17,6 +17,7 @@ from sqlmodel import Session
 from src.company_finder.google_places import PLACES_HARD_MAX_MONTHLY
 from src.company_finder.source_selector import SOURCE_GOOGLE_PLACES, SOURCE_OSM, SOURCE_TEKNOKENT
 from src.core.cities import load_cities
+from src.core.countries import load_countries
 from src.core.custom_profession import CUSTOM_PROFESSION_ID, validate_custom_profession
 from src.core.mail_providers import load_mail_provider_presets
 from src.core.mail_template_presets import load_generic_mail_templates
@@ -27,6 +28,7 @@ from src.core.settings import (
     DEFAULTS,
     KEY_APPLICATION_TARGET,
     KEY_AUTOPILOT_CITY,
+    KEY_AUTOPILOT_COUNTRIES,
     KEY_CUSTOM_IMAP_HOST,
     KEY_CUSTOM_IMAP_PORT,
     KEY_CUSTOM_PROFESSION_KEYWORDS,
@@ -139,6 +141,8 @@ class SettingsForm:
     places_monthly_limit: int
     #: "Güncellemeler" grubu: günde bir "yeni sürüm var mı?" kontrolü (bkz. `src/core/update_check.py`).
     update_check_enabled: bool
+    #: Yurt dışı staj için seçilen ülke kodları (ISO, ör. ["DE"]); varsayılan boş.
+    autopilot_countries: list[str] = field(default_factory=list)
 
 
 #: Alan adı -> ayar anahtarı. `test_defaults_cover_all_form_keys` bu sözlüğün, `sending_paused`
@@ -183,6 +187,7 @@ FORM_KEYS: dict[str, str] = {
     "use_google_places": KEY_USE_GOOGLE_PLACES,
     "places_monthly_limit": KEY_PLACES_MONTHLY_LIMIT,
     "update_check_enabled": KEY_UPDATE_CHECK_ENABLED,
+    "autopilot_countries": KEY_AUTOPILOT_COUNTRIES,
 }
 
 #: Alan adı -> "Kaydettiğiniz değişiklikler" listesinde ve hata/uyarı metinlerinde kullanılan
@@ -222,6 +227,7 @@ SETTING_LABELS_TR: dict[str, str] = {
     "custom_imap_port": "Özel IMAP portu",
     "inbox_check_minutes": "Gelen kutusu otomatik kontrol aralığı",
     "autopilot_city": "Şehir",
+    "autopilot_countries": "Yurt dışı ülkeler",
     "use_osm": "OpenStreetMap kaynağı",
     "use_google_places": "Google Places kullan",
     "places_monthly_limit": "Google Places aylık istek sınırı",
@@ -430,6 +436,12 @@ def validate_form(form: SettingsForm) -> tuple[str, ...]:
         if cities and form.autopilot_city not in cities:
             errors.append(f"Bilinmeyen şehir kodu: {form.autopilot_city}.")
 
+    if form.autopilot_countries:
+        countries = load_countries()
+        unknown = [code for code in form.autopilot_countries if countries and code not in countries]
+        if unknown:
+            errors.append(f"Bilinmeyen ülke kodu: {', '.join(unknown)}.")
+
     if form.places_monthly_limit < 0:
         errors.append("Google Places aylık istek sınırı negatif olamaz (kapalı için 0 yazın).")
     elif form.places_monthly_limit > PLACES_HARD_MAX_MONTHLY:
@@ -579,6 +591,10 @@ def _format_value(field: str, value: object) -> str:
         return APPLICATION_TARGET_LABELS_TR.get(value, "(boş)" if value is None else str(value))
     if field == "mail_language":
         return MAIL_LANGUAGE_LABELS_TR.get(value, str(value))
+    if field == "autopilot_countries":
+        countries = load_countries()
+        names = [countries[code].name_tr if code in countries else code for code in (value or [])]
+        return ", ".join(names) if names else "(seçilmedi)"
     if field == "autopilot_city":
         city = load_cities().get(value) if value is not None else None
         return city.name_tr if city else ("(boş)" if value is None else str(value))
