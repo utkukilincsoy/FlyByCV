@@ -201,6 +201,11 @@ class QueueTab(QWidget):
         """Tablonun kaynak modeli (ana pencere sekme başlığındaki sayı için)."""
         return self._model
 
+    def focus_search(self) -> None:
+        """Ctrl+F: arama kutusuna odaklanır ve içeriğini seçer."""
+        self._search_edit.setFocus()
+        self._search_edit.selectAll()
+
     def reload(self) -> None:
         """Tabloyu veritabanından yeniden yükler."""
         with get_session(self._engine) as session:

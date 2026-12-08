@@ -15,7 +15,7 @@ import logging
 from pathlib import Path
 from typing import Callable, Optional
 
-from PySide6.QtGui import QCloseEvent
+from PySide6.QtGui import QCloseEvent, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QMainWindow,
@@ -69,6 +69,24 @@ PROFILE_TAB_INDEX = TAB_TITLES.index("Profil")
 DASHBOARD_TAB_INDEX = TAB_TITLES.index("Özet")
 #: Otopilot sekmesinin sırası -- oraya her geçişte sayaçlar tazelenir (bkz. `_on_tab_changed`).
 AUTOPILOT_TAB_INDEX = TAB_TITLES.index("Otopilot")
+
+#: Tek tuşla yenilenebilecek sekmeler. Ayarlar/Profil BİLİNÇLİ olarak dışarıda: `reload()`
+#: kaydedilmemiş değişiklikleri silerdi.
+_REFRESHABLE_TABS = ("Otopilot", "Şirketler", "Onay Kuyruğu", "Cevaplar", "Özet")
+#: Ctrl+F'in arama kutusuna odaklandığı sekmeler (Cevaplar sekmesinde arama kutusu yok).
+_SEARCHABLE_TABS = ("Şirketler", "Onay Kuyruğu")
+
+
+def tab_tooltip(index: int) -> str:
+    """Sekme ipucu: ad + Türkçe kısayollar (Ctrl+1..7, uygunsa Ctrl+F ve F5)."""
+    title = TAB_TITLES[index]
+    tip = f"{title} (Ctrl+{index + 1})"
+    if title in _SEARCHABLE_TABS:
+        tip += " · Ctrl+F: ara"
+    if title in _REFRESHABLE_TABS:
+        tip += " · F5: yenile"
+    return tip
+
 
 RESTORE_TITLE = "Yedekten geri yükle"
 RESTARTING_TEXT = "Geri yükleme tamamlandı. Uygulama yeniden başlatılıyor."
@@ -126,6 +144,16 @@ class MainWindow(QMainWindow):
         for (title, widget), icon_key in zip(tabs, _TAB_ICON_KEYS):
             self.tab_widget.addTab(widget, get_icon(icon_key), title)
 
+        for index in range(self.tab_widget.count()):
+            self.tab_widget.setTabToolTip(index, tab_tooltip(index))
+        # Kısayollar YALNIZCA gezinme/yenileme/arama: gönderme, onaylama ve ACİL DURDUR için
+        # bilerek kısayol YOK (kazara tetiklenmesin).
+        self._shortcuts: list[QShortcut] = []
+        for index in range(self.tab_widget.count()):
+            self._add_shortcut(f"Ctrl+{index + 1}", lambda i=index: self.tab_widget.setCurrentIndex(i))
+        self._add_shortcut("Ctrl+F", self.focus_current_search)
+        self._add_shortcut("F5", self.refresh_current_tab)
+
         # Ayarlar'dan/Profil'den başka bir sekmeye geçerken kaydedilmemiş değişiklik varsa
         # sorar (`confirm_leave()`); reddedilirse sekme geri alınır. `_changing_tab` bu geri
         # almanın kendi `currentChanged`'ini tekrar işlemesini önler.
@@ -144,6 +172,23 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.update_banner)
         layout.addWidget(self.tab_widget)
         self.setCentralWidget(central)
+
+    def _add_shortcut(self, key: str, callback: Callable[[], None]) -> None:
+        shortcut = QShortcut(QKeySequence(key), self)
+        shortcut.activated.connect(callback)
+        self._shortcuts.append(shortcut)
+
+    def focus_current_search(self) -> None:
+        """Ctrl+F: Şirketler/Onay Kuyruğu sekmesindeyse arama kutusuna odaklanır."""
+        title = TAB_TITLES[self.tab_widget.currentIndex()]
+        if title in _SEARCHABLE_TABS:
+            self.tab_widget.currentWidget().focus_search()
+
+    def refresh_current_tab(self) -> None:
+        """F5: açık sekmeyi veritabanından yeniler (yalnızca okuma; kaydedilmemiş düzenlemesi
+        olabilecek Ayarlar/Profil'e dokunmaz)."""
+        if TAB_TITLES[self.tab_widget.currentIndex()] in _REFRESHABLE_TABS:
+            self.tab_widget.currentWidget().reload()
 
     def _refresh_tab_titles(self) -> None:
         """Şirketler / Onay Kuyruğu / Cevaplar başlıklarına satır sayısını yazar (index'ler sabit)."""

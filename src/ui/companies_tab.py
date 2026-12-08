@@ -121,6 +121,11 @@ class CompaniesTab(QWidget):
 
         self.reload()
 
+    def focus_search(self) -> None:
+        """Ctrl+F: arama kutusuna odaklanır ve içeriğini seçer."""
+        self._search_box.setFocus()
+        self._search_box.selectAll()
+
     def table_model(self) -> QAbstractTableModel:
         """Tablonun kaynak modeli (ana pencere sekme başlığındaki sayı için)."""
         return self._model
