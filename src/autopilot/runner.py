@@ -1057,6 +1057,10 @@ def run_autopilot(
                     break
                 sleeper(IDLE_WAIT_SLICE_SECONDS)
                 waited += IDLE_WAIT_SLICE_SECONDS
+            # Yeni tur: önceden hazırlanamayan başvurular ve tükenmiş keşif imleçleri sıfırlanır.
+            # Kalıcı "bitti" işaretli kaynaklar (discovery_state) DB'de kaldığı için yeniden taranmaz.
+            failed_prepare_ids.clear()
+            cursors = _build_cursors(session, discovery_sources, fetcher=fetcher, sleeper=discovery_sleeper)
             last_blocked_reason = None
             continue  # başa dön: durdurma/acil durdur kontrolü + yeniden değerlendirme
 

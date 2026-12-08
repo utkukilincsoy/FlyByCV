@@ -792,3 +792,41 @@ def test_stay_running_pause_during_idle_wait_stops_with_paused(session, sample_p
     )
     assert result.paused is True
     assert result.idle_waits == 1
+
+
+def test_each_idle_wait_rebuilds_cursors_so_failed_items_are_retried(
+    session, sample_profile, tmp_path, rendered, monkeypatch
+):
+    """Her bekleme turundan sonra keşif imleçleri DB'den yeniden kurulur ve hazırlama başarısızlık
+    listesi sıfırlanır; böylece gece boyunca önceki hatalı başvurular yeniden denenir."""
+    _one_company(session)
+    idle_seen = {"n": 0}
+    builds = {"n": 0}
+    original_build = runner._build_cursors
+
+    def counting_build(*args, **kwargs):
+        builds["n"] += 1
+        return original_build(*args, **kwargs)
+
+    monkeypatch.setattr(runner, "_build_cursors", counting_build)
+
+    def on_event(event):
+        if event.stage == runner.STAGE_IDLE:
+            idle_seen["n"] += 1
+
+    def should_stop():
+        return idle_seen["n"] >= 2
+
+    result = runner.run_autopilot(
+        session,
+        sample_profile,
+        sleeper=lambda seconds: None,
+        should_stop=should_stop,
+        on_event=on_event,
+        stay_running=True,
+        **_idle_kwargs(tmp_path),
+    )
+
+    assert result.stop_reason == "kullanıcı Otopilot'u durdurdu"
+    # 1 ilk kurulum + en az 1 bekleme turundan sonra yeniden kurulum
+    assert builds["n"] >= 2
