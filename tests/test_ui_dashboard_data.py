@@ -81,3 +81,31 @@ def test_format_lines_include_turkish_labels(session, pdf_path):
     assert any("Toplam şirket" in line for line in format_company_lines(stats))
     assert any("gönderildi" in line for line in format_status_lines(stats))
     assert any("Mülakat/Olumlu" in line for line in format_reply_lines(stats))
+
+
+def test_count_stages_groups_known_unknown_and_none():
+    from src.ui.dashboard_data import count_stages, format_stage_lines
+
+    counts = count_stages(["interview_planned", "offer", "offer", "out", "other", None, None, "bilinmeyen"])
+    assert counts == {"interview_planned": 1, "offer": 2, "out": 1, "other": 2, None: 2}
+    assert format_stage_lines(counts) == [
+        "Görüşme planlandı: 1",
+        "Teklif: 2",
+        "Elendi: 1",
+        "Diğer: 2",
+        "Yok: 2",
+    ]
+    assert sum(count_stages([]).values()) == 0
+
+
+def test_load_stage_counts_reads_application_stage(session, pdf_path):
+    from src.ui.dashboard_data import load_stage_counts
+    from tests.conftest import build_application_row
+
+    build_application_row(session, domain="a.com", cv_pdf_path=pdf_path, stage="offer")
+    build_application_row(session, domain="b.com", cv_pdf_path=pdf_path)
+    session.commit()
+
+    counts = load_stage_counts(session)
+    assert counts["offer"] == 1
+    assert counts[None] == 1

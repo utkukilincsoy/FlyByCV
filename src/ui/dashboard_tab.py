@@ -10,7 +10,9 @@ from typing import Optional
 
 from PySide6.QtWidgets import (
     QFileDialog,
-    QGroupBox,
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
     QLabel,
     QMessageBox,
     QPushButton,
@@ -20,6 +22,7 @@ from PySide6.QtWidgets import (
 from sqlalchemy.engine import Engine
 
 from src.core.db import get_session
+from src.core.models import STATUS_QUEUED
 from src.ui.icons import set_icon
 from src.ui.empty_state_widget import EmptyStateWidget
 from src.ui.export_data import EXPORT_PERSONAL_DATA_WARNING, default_export_path, write_history_csv
@@ -30,17 +33,41 @@ from src.ui.dashboard_data import (
     format_reply_lines,
     format_status_lines,
     load_dashboard_stats,
+    format_stage_lines,
     load_funnel_stats,
+    load_stage_counts,
 )
 
 
-def _section(title: str, parent: QWidget) -> tuple[QGroupBox, QLabel]:
-    box = QGroupBox(title, parent)
+def _section(title: str, parent: QWidget) -> tuple[QFrame, QLabel]:
+    """Kart görünümlü bölüm: başlık + metin satırları."""
+    box = QFrame(parent)
+    box.setProperty("class", "card")
+    title_label = QLabel(title, box)
+    title_label.setStyleSheet("font-weight: bold;")
     label = QLabel(box)
     label.setWordWrap(True)
     layout = QVBoxLayout(box)
+    layout.setSpacing(8)
+    layout.addWidget(title_label)
     layout.addWidget(label)
+    layout.addStretch(1)
     return box, label
+
+
+def _tile(title: str, parent: QWidget) -> tuple[QFrame, QLabel]:
+    """Büyük sayılı kart (üstte küçük gri başlık)."""
+    box = QFrame(parent)
+    box.setProperty("class", "card")
+    title_label = QLabel(title, box)
+    title_label.setProperty("class", "secondary")
+    value = QLabel("0", box)
+    value.setStyleSheet("font-size: 24px; font-weight: bold;")
+    layout = QVBoxLayout(box)
+    layout.setSpacing(4)
+    layout.addWidget(title_label)
+    layout.addWidget(value)
+    return box, value
 
 
 class DashboardTab(QWidget):
@@ -65,15 +92,37 @@ class DashboardTab(QWidget):
         self._status_box, self._status_label = _section("Başvuru durumu", self)
         self._reply_box, self._reply_label = _section("Gelen cevaplar", self)
         self._funnel_box, self._funnel_label = _section("Başvuru hunisi", self)
+        self._stage_box, self._stage_label = _section("Aşama dağılımı", self)
+
+        self._tile_boxes: list[QFrame] = []
+        self._tile_values: dict[str, QLabel] = {}
+        tile_row = QHBoxLayout()
+        for key, title in (
+            ("companies", "Şirket"),
+            ("sent", "Gönderilen"),
+            ("replied", "Cevap gelen"),
+            ("queued", "Onay bekleyen"),
+        ):
+            box, value = _tile(title, self)
+            self._tile_boxes.append(box)
+            self._tile_values[key] = value
+            tile_row.addWidget(box)
 
         layout = QVBoxLayout(self)
-        layout.addWidget(self._refresh_button)
-        layout.addWidget(self._export_button)
+        button_row = QHBoxLayout()
+        button_row.addWidget(self._export_button)
+        button_row.addWidget(self._refresh_button)
+        button_row.addStretch(1)
+        layout.addLayout(button_row)
         layout.addWidget(self._empty_label)
-        layout.addWidget(self._companies_box)
-        layout.addWidget(self._status_box)
-        layout.addWidget(self._reply_box)
-        layout.addWidget(self._funnel_box)
+        layout.addLayout(tile_row)
+        grid = QGridLayout()
+        grid.setSpacing(8)
+        for index, box in enumerate(
+            (self._companies_box, self._status_box, self._reply_box, self._funnel_box, self._stage_box)
+        ):
+            grid.addWidget(box, index // 2, index % 2)
+        layout.addLayout(grid)
         layout.addStretch(1)
 
         self.reload()
@@ -83,9 +132,13 @@ class DashboardTab(QWidget):
         with get_session(self._engine) as session:
             stats = load_dashboard_stats(session)
             funnel = load_funnel_stats(session)
+            stage_counts = load_stage_counts(session)
 
         self._empty_label.setVisible(not stats.has_data)
-        for box in (self._companies_box, self._status_box, self._reply_box, self._funnel_box):
+        for box in (
+            self._companies_box, self._status_box, self._reply_box, self._funnel_box, self._stage_box,
+            *self._tile_boxes,
+        ):
             box.setVisible(stats.has_data)
         if not stats.has_data:
             return
@@ -94,6 +147,11 @@ class DashboardTab(QWidget):
         self._status_label.setText("\n".join(format_status_lines(stats)))
         self._reply_label.setText("\n".join(format_reply_lines(stats)))
         self._funnel_label.setText("\n".join(format_funnel_lines(funnel)))
+        self._stage_label.setText("\n".join(format_stage_lines(stage_counts)))
+        self._tile_values["companies"].setText(str(stats.total_companies))
+        self._tile_values["sent"].setText(str(funnel.sent))
+        self._tile_values["replied"].setText(str(funnel.replied))
+        self._tile_values["queued"].setText(str(stats.status_counts.get(STATUS_QUEUED, 0)))
 
     def export_csv(self) -> None:
         """Başvuru geçmişini kullanıcının seçtiği dosyaya CSV olarak yazar (salt okunur)."""

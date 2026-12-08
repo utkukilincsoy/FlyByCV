@@ -8,7 +8,7 @@ GERÇEK gönderimleri kapsıyor.
 """
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Optional
+from typing import Iterable, Optional
 
 from sqlmodel import Session, select
 
@@ -28,6 +28,13 @@ from src.core.models import (
 )
 from src.inbox.categories import REPLY_LABELS_TR
 from src.ui.company_data import STATUS_LABELS_TR
+from src.ui.stage_data import (
+    STAGE_INTERVIEW,
+    STAGE_LABELS_TR,
+    STAGE_OFFER,
+    STAGE_OTHER,
+    STAGE_REJECTED,
+)
 
 #: Başvuru durumu sayımının gösterileceği sabit sıra (kuyruktan gönderilmişe/reddedilmişe doğru).
 STATUS_ORDER: tuple[str, ...] = (
@@ -146,3 +153,31 @@ def format_funnel_lines(funnel: FunnelStats) -> list[str]:
         f"Engelli alan adı: {funnel.blocked_domains}",
         f"Son {FUNNEL_RECENT_DAYS} günde gönderilen: {funnel.sent_last_7_days}",
     ]
+
+
+#: "Aşama dağılımı" sıralaması (etiketler `stage_data.STAGE_LABELS_TR`'den); "Yok" en sonda.
+STAGE_DISTRIBUTION_ORDER: tuple[Optional[str], ...] = (
+    STAGE_INTERVIEW,
+    STAGE_OFFER,
+    STAGE_REJECTED,
+    STAGE_OTHER,
+    None,
+)
+
+
+def count_stages(stages: Iterable[Optional[str]]) -> dict[Optional[str], int]:
+    """Saf sayım: bilinen aşamalar kendi anahtarına, bilinmeyen değerler "Diğer"e, None "Yok"a düşer."""
+    counts: dict[Optional[str], int] = {stage: 0 for stage in STAGE_DISTRIBUTION_ORDER}
+    for stage in stages:
+        key = stage if stage in counts else STAGE_OTHER
+        counts[key] += 1
+    return counts
+
+
+def load_stage_counts(session: Session) -> dict[Optional[str], int]:
+    """Salt okunur: tüm başvuruların `stage` değerlerini sayar."""
+    return count_stages(session.exec(select(Application.stage)).all())
+
+
+def format_stage_lines(counts: dict[Optional[str], int]) -> list[str]:
+    return [f"{STAGE_LABELS_TR[stage]}: {counts.get(stage, 0)}" for stage in STAGE_DISTRIBUTION_ORDER]

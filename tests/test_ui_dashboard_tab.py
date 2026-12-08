@@ -52,3 +52,16 @@ def test_dashboard_tab_reload_button_refreshes_stats(qtbot, engine, pdf_path):
 def test_dashboard_export_button_exists(qtbot, engine):
     tab = _make_tab(qtbot, engine)
     assert tab._export_button.text() == "Dışa aktar (CSV)"
+
+
+def test_dashboard_tab_shows_stage_distribution_and_tiles(qtbot, engine, pdf_path):
+    with get_session(engine) as session:
+        build_application_row(session, domain="acme.com", cv_pdf_path=pdf_path, stage="offer")
+        session.commit()
+
+    tab = _make_tab(qtbot, engine)
+
+    assert tab._stage_box.isVisible()
+    assert "Teklif: 1" in tab._stage_label.text()
+    assert tab._tile_values["companies"].text() == "1"
+    assert tab._refresh_button.property("class") == "flat"
