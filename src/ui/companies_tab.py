@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMessageBox,
     QPushButton,
+    QHeaderView,
     QTableView,
     QVBoxLayout,
     QWidget,
@@ -108,6 +109,8 @@ class CompaniesTab(QWidget):
         self._table.setModel(self._proxy)
         self._table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self._table.setSortingEnabled(True)
+        # Başlık metinleri (ör. "Mail alıyor mu?") kesilmesin: sütun başlığa göre genişler.
+        self._table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         self._table.doubleClicked.connect(self._on_row_double_clicked)
 
         layout = QVBoxLayout(self)

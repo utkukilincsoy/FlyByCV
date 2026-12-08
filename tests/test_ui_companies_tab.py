@@ -54,3 +54,20 @@ def test_companies_tab_guard_running_blocks_and_warns_while_autopilot_active(
     tab.set_autopilot_active(True)
 
     assert tab._guard_running() is True
+
+
+def test_header_titles_fit_their_columns(qtbot, engine, tmp_path):
+    """"Mail alıyor mu?" gibi başlıklar sütun genişliğine sığmalı (kesilmemeli)."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QFontMetrics
+
+    tab = _make_tab(qtbot, engine, tmp_path)
+    tab.show()
+    header = tab._table.horizontalHeader()
+    metrics = QFontMetrics(header.font())
+    for column in range(tab._proxy.columnCount()):
+        title = tab._proxy.headerData(column, Qt.Horizontal)
+        if not title:
+            continue
+        needed = metrics.horizontalAdvance(str(title))
+        assert tab._table.columnWidth(column) >= needed, f"'{title}' sütuna sığmıyor"
