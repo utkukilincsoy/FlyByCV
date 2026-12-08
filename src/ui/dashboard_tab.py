@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Optional
 
 from PySide6.QtCore import Signal
+from PySide6.QtWidgets import QApplication
 from PySide6.QtWidgets import (
     QFileDialog,
     QFrame,
@@ -23,9 +24,12 @@ from PySide6.QtWidgets import (
 from sqlalchemy.engine import Engine
 
 from src.core.db import get_session
+from src.core.settings import KEY_TEST_MODE, get_setting
+from src.core.timeutil import now_istanbul
 from src.core.models import REPLY_PENDING, STATUS_QUEUED
 from src.ui.icons import set_icon
 from src.ui.empty_state_widget import EmptyStateWidget
+from src.ui.daily_report import build_daily_report, format_daily_report_lines
 from src.ui.queue_data import FILTER_FOLLOWUP
 from src.ui.export_data import EXPORT_PERSONAL_DATA_WARNING, default_export_path, write_history_csv
 from src.ui.dashboard_data import (
@@ -102,6 +106,13 @@ class DashboardTab(QWidget):
         self._reply_box, self._reply_label = _section("Gelen cevaplar", self)
         self._funnel_box, self._funnel_label = _section("Başvuru hunisi", self)
         self._stage_box, self._stage_label = _section("Aşama dağılımı", self)
+        self._report_box, self._report_label = _section("Gün raporu (bugün)", self)
+        self._report_copy_button = QPushButton("Raporu panoya kopyala", self._report_box)
+        self._report_copy_button.setProperty("class", "flat")
+        set_icon(self._report_copy_button, "copy")
+        self._report_copy_button.clicked.connect(self._copy_report)
+        self._report_box.layout().addWidget(self._report_copy_button)
+        self._report_text = ""
 
         self._today_box = QFrame(self)
         self._today_box.setProperty("class", "card")
@@ -169,8 +180,14 @@ class DashboardTab(QWidget):
             funnel = load_funnel_stats(session)
             stage_counts = load_stage_counts(session)
             todo = load_today_todo(session)
+            test_mode = bool(get_setting(session, KEY_TEST_MODE))
+            report = build_daily_report(session, now_istanbul().date())
 
         self._empty_label.setVisible(not stats.has_data)
+        # Gün raporu her zaman görünür: sıfır sayımlar da bilgi verir.
+        self._report_box.setVisible(True)
+        self._report_text = "\n".join(format_daily_report_lines(report, test_mode=test_mode))
+        self._report_label.setText(self._report_text)
         for box in (
             self._companies_box, self._status_box, self._reply_box, self._funnel_box, self._stage_box,
             self._today_box, *self._tile_boxes,
@@ -192,6 +209,10 @@ class DashboardTab(QWidget):
         self._tile_values["sent"].setText(str(funnel.sent))
         self._tile_values["replied"].setText(str(funnel.replied))
         self._tile_values["queued"].setText(str(stats.status_counts.get(STATUS_QUEUED, 0)))
+
+    def _copy_report(self) -> None:
+        """Gün raporunu panoya kopyalar (yalnızca pano; gönderim ya da kayıt yok)."""
+        QApplication.clipboard().setText(self._report_text)
 
     def export_csv(self) -> None:
         """Başvuru geçmişini kullanıcının seçtiği dosyaya CSV olarak yazar (salt okunur)."""

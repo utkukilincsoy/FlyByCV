@@ -83,3 +83,20 @@ def test_today_card_buttons_emit_navigation_signals(qtbot, engine, pdf_path):
         tab._today_queue_button.click()
     assert blocker.args == ["queued"]
     assert REPLY_PENDING == "pending"
+
+
+def test_daily_report_card_copies_todays_report_to_clipboard(qtbot, engine, pdf_path):
+    from PySide6.QtWidgets import QApplication
+
+    from src.core.models import STATUS_SENT, utcnow
+
+    with get_session(engine) as session:
+        build_application_row(
+            session, domain="rapor.com", cv_pdf_path=pdf_path, status=STATUS_SENT, sent_at=utcnow()
+        )
+    tab = _make_tab(qtbot, engine)
+
+    assert tab._report_box.isVisible()
+    assert tab._report_label.text().startswith("Gün raporu — ")
+    tab._report_copy_button.click()
+    assert QApplication.clipboard().text() == tab._report_label.text()
