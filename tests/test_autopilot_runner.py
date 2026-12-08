@@ -129,6 +129,7 @@ def test_full_cycle_discovers_crawls_prepares_and_sends(session, sample_profile,
     result = runner.run_autopilot(
         session,
         sample_profile,
+        stay_running=False,
         output_dir=tmp_path / "output",
         discovery_sources=[source],
         fetcher=None,
@@ -219,6 +220,7 @@ def test_reopen_does_not_repeat_discovery_crawl_or_send(file_engine, sample_prof
         result = runner.run_autopilot(
             reopened_session,
             sample_profile,
+            stay_running=False,
             output_dir=tmp_path / "output",
             discovery_sources=[source],
             crawler=_raising_crawler,
@@ -257,6 +259,7 @@ def test_sending_paused_stops_before_anything_starts(session, sample_profile, tm
     result = runner.run_autopilot(
         session,
         sample_profile,
+        stay_running=False,
         output_dir=tmp_path / "output",
         discovery_sources=[source],
         crawler=_raising_crawler,
@@ -287,6 +290,7 @@ def test_stops_with_turkish_reason_when_no_gmail_account(session, sample_profile
     result = runner.run_autopilot(
         session,
         sample_profile,
+        stay_running=False,
         discovery_sources=[],
         crawler=_raising_crawler,
         mx=_raising_mx,
@@ -307,6 +311,7 @@ def test_stops_with_turkish_reason_when_no_sources_and_no_companies(session, sam
     result = runner.run_autopilot(
         session,
         sample_profile,
+        stay_running=False,
         discovery_sources=[],  # boş -- teknokent kaynağı verilmedi
         crawler=_raising_crawler,
         mx=_raising_mx,
@@ -345,6 +350,7 @@ def test_outside_working_hours_still_prepares_but_does_not_send(session, sample_
     result = runner.run_autopilot(
         session,
         sample_profile,
+        stay_running=False,
         output_dir=tmp_path / "output",
         discovery_sources=[],  # bu testte keşif konusu değil
         crawler=fake_crawler,
@@ -388,6 +394,7 @@ def test_hourly_limit_waits_then_resumes_sending(session, sample_profile, pdf_pa
     result = runner.run_autopilot(
         session,
         sample_profile,
+        stay_running=False,
         discovery_sources=[],
         crawler=_raising_crawler,
         mx=_raising_mx,
@@ -431,6 +438,7 @@ def test_sends_only_role_address_applications_regardless_of_send_mode_setting(
     result = runner.run_autopilot(
         session,
         sample_profile,
+        stay_running=False,
         discovery_sources=[],
         crawler=_raising_crawler,
         mx=_raising_mx,
@@ -460,6 +468,7 @@ def test_places_key_present_is_only_logged_not_used(session, sample_profile, mon
         result = runner.run_autopilot(
             session,
             sample_profile,
+            stay_running=False,
             discovery_sources=[],
             crawler=_raising_crawler,
             mx=_raising_mx,
@@ -570,6 +579,7 @@ def test_run_autopilot_checks_inbox_as_prep_work_and_emits_event(session, sample
     result = runner.run_autopilot(
         session,
         sample_profile,
+        stay_running=False,
         discovery_sources=[],
         crawler=_raising_crawler,
         mx=_raising_mx,
@@ -642,3 +652,143 @@ def test_load_autopilot_stats_reports_paused_state(session):
 
     assert stats.next_send_at is None
     assert stats.next_send_reason is not None
+
+
+# --- stay_running: iş bitince durmaz, durdurulana kadar bekler ---------------------------------
+
+
+def _idle_kwargs(tmp_path):
+    return dict(
+        output_dir=tmp_path / "output",
+        discovery_sources=[],
+        crawler=_raising_crawler,
+        mx=_raising_mx,
+        check_inbox_fn=_no_op_check_inbox,
+        clock=FakeClock(ist(2026, 9, 28, 10, 0)),
+        transport=FakeTransport(),
+        account=build_mail_account(),
+    )
+
+
+def _one_company(session):
+    session.add(build_company(domain="firma1.com", email="kariyer@firma1.com", email_is_role=True, mx_valid=True))
+    session.commit()
+
+
+def test_stay_running_waits_when_idle_until_user_stops(session, sample_profile, tmp_path, rendered, monkeypatch):
+    """İş yokken fonksiyon kendiliğinden dönmez; `should_stop` True olunca döner."""
+    _one_company(session)
+    # Başvuru zaten gönderilmiş/yok sayılsın: hazırlık + gönderim bitince idle'a düşer.
+    sleeps: list[float] = []
+    events = []
+
+    def sleeper(seconds):
+        sleeps.append(seconds)
+
+    idle_seen = {"n": 0}
+
+    def on_event(event):
+        events.append(event)
+        if event.stage == runner.STAGE_IDLE:
+            idle_seen["n"] += 1
+
+    def should_stop():
+        return idle_seen["n"] >= 3
+
+    result = runner.run_autopilot(
+        session,
+        sample_profile,
+        sleeper=sleeper,
+        should_stop=should_stop,
+        on_event=on_event,
+        stay_running=True,
+        **_idle_kwargs(tmp_path),
+    )
+
+    assert result.stop_reason == "kullanıcı Otopilot'u durdurdu"
+    assert result.paused is False
+    assert result.idle_waits >= 2
+    slice_sleeps = [s for s in sleeps if s == runner.IDLE_WAIT_SLICE_SECONDS]
+    assert len(slice_sleeps) >= 2 * (runner.IDLE_RECHECK_SECONDS // runner.IDLE_WAIT_SLICE_SECONDS)
+    assert any("İş yok, bekleniyor" in e.message for e in events if e.stage == runner.STAGE_IDLE)
+
+
+def test_stay_running_idle_wait_is_interruptible_in_slices(session, sample_profile, tmp_path, rendered):
+    """Bekleme sırasında Durdur en geç bir dilim sonra etkili olur (tam 15 dk beklenmez)."""
+    _one_company(session)
+    sleeps: list[float] = []
+    state = {"idle": False}
+
+    def on_event(event):
+        if event.stage == runner.STAGE_IDLE:
+            state["idle"] = True
+
+    def sleeper(seconds):
+        sleeps.append(seconds)
+
+    def should_stop():
+        return state["idle"] and len(sleeps) >= 2
+
+    result = runner.run_autopilot(
+        session,
+        sample_profile,
+        sleeper=sleeper,
+        should_stop=should_stop,
+        on_event=on_event,
+        **_idle_kwargs(tmp_path),
+    )
+
+    assert result.stop_reason == "kullanıcı Otopilot'u durdurdu"
+    idle_slices = [s for s in sleeps if s == runner.IDLE_WAIT_SLICE_SECONDS]
+    assert 1 <= len(idle_slices) < runner.IDLE_RECHECK_SECONDS // runner.IDLE_WAIT_SLICE_SECONDS
+
+
+def test_stay_running_false_keeps_one_shot_behaviour(session, sample_profile, tmp_path, rendered):
+    _one_company(session)
+    sleeps: list[float] = []
+    result = runner.run_autopilot(
+        session,
+        sample_profile,
+        sleeper=sleeps.append,
+        stay_running=False,
+        **_idle_kwargs(tmp_path),
+    )
+    assert result.stop_reason.startswith(runner.IDLE_MESSAGE_PREFIX)
+    assert result.idle_waits == 0
+    assert runner.IDLE_WAIT_SLICE_SECONDS not in sleeps
+
+
+def test_stay_running_still_stops_when_paused(session, sample_profile, tmp_path, rendered):
+    _one_company(session)
+    set_setting(session, KEY_SENDING_PAUSED, True)
+    session.commit()
+    result = runner.run_autopilot(
+        session,
+        sample_profile,
+        sleeper=lambda s: None,
+        stay_running=True,
+        **_idle_kwargs(tmp_path),
+    )
+    assert result.paused is True
+    assert result.idle_waits == 0
+
+
+def test_stay_running_pause_during_idle_wait_stops_with_paused(session, sample_profile, tmp_path, rendered):
+    """Bekleme sırasında acil durdur açılırsa (döngü içi CODE_PAUSED) paused=True ile döner."""
+    _one_company(session)
+
+    def on_event(event):
+        if event.stage == runner.STAGE_IDLE:
+            set_setting(session, KEY_SENDING_PAUSED, True)
+            session.commit()
+
+    result = runner.run_autopilot(
+        session,
+        sample_profile,
+        sleeper=lambda s: None,
+        on_event=on_event,
+        stay_running=True,
+        **_idle_kwargs(tmp_path),
+    )
+    assert result.paused is True
+    assert result.idle_waits == 1

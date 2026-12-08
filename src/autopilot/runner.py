@@ -9,8 +9,13 @@ kayıtlı mı, en az bir keşif kaynağı VEYA veritabanında en az bir şirket 
 eksikse Otopilot HİÇ başlamaz, Türkçe bir sebeple hemen döner (`_run_preflight_check`).
 
 Başladıktan sonra şu durumlardan biri gerçekleşene kadar sürer:
-  * yapılacak iş kalmaz → **"Bugünlük iş bitti"** ile durur (keşfedilecek yeni kaynak /
-    taranacak şirket / hazırlanacak başvuru / gönderilecek uygun başvuru hiç yoksa),
+  * yapılacak iş kalmaz VE `stay_running=False` (tek seferlik çalıştırma) → **"Bugünlük iş
+    bitti"** ile durur (keşfedilecek yeni kaynak / taranacak şirket / hazırlanacak başvuru /
+    gönderilecek uygun başvuru hiç yoksa). Varsayılan `stay_running=True` iken DURMAZ: "İş yok,
+    bekleniyor" (`STAGE_IDLE`) olayı yayar, `IDLE_RECHECK_SECONDS` (15 dk) bekler ve döngüyü
+    yeniden değerlendirir (yeni gün/limit, yeni gelen cevap) — kullanıcı durdurana kadar sürer;
+    bekleme `IDLE_WAIT_SLICE_SECONDS` (30 sn) dilimlerle yapılır, `should_stop()` her dilimden
+    sonra kontrol edilir,
   * `should_stop()` True döner (kullanıcı Otopilot'u durdurdu — henüz UI yok, Adım 9.6'ya
     hazır bir kanca, `process_queue`'nun aynı adlı parametresiyle aynı ilke),
   * **acil durdur/güvenlik freni (`sending_paused`) açılır — bu durumda TÜM adımlar (keşif,
@@ -24,8 +29,9 @@ DURMAZ — pencere açılana kadar bekler (o an hazırlık zaten tükendiği iç
 hazırlık tükenmemişse zaten normal akışta "verimli bekleme" ile ilerlenir) ve süre dolunca
 göndermeye devam eder. `CODE_DAILY_LIMIT`/`CODE_OUTSIDE_HOURS` bu şekilde beklenmez — hazırlık
 tükendiğinde "Bugünlük iş bitti" ile durulur (günlük kota/mesai saati genelde saatlerce sürer,
-bunu senkron beklemek pencerenin ömrünü aşabilir; bir sonraki açılışta/turda kaldığı yerden
-devam eder).
+bunu senkron beklemek pencerenin ömrünü aşabilir; `stay_running=True` iken bekleme
+`IDLE_RECHECK_SECONDS` aralıklı yeniden kontrolle sürer, `False` iken bir sonraki açılışta/turda
+kaldığı yerden devam eder).
 
 **Kaynak sırası:** Hangi kaynakların kullanılacağını meslek + şehir + ayarlar belirler
 (`resolve_discovery_sources` → `source_selector.select_sources`, Adım 10.6d); kaynaklar ortak
@@ -185,6 +191,11 @@ STAGE_IDLE = "idle"
 #: Tüm iş tükendiğinde ("Bugünlük iş bitti") kullanılan Türkçe metnin ön eki -- testler ve
 #: (ileride) Adım 9.6'nın arayüzü bu ifadeyi arayabilsin diye sabit tutulur.
 IDLE_MESSAGE_PREFIX = "Bugünlük iş bitti"
+# `stay_running=True` iken iş kalmayınca yeniden kontrol edilene kadar beklenen süre (sn) ve bu
+# bekleme `should_stop()` kontrolü için bölündüğü dilim (Durdur en geç ~dilim kadar sonra etkili).
+IDLE_RECHECK_SECONDS = 900
+IDLE_WAIT_SLICE_SECONDS = 30
+IDLE_WAITING_MESSAGE = "İş yok, bekleniyor. Yeniden kontrol edilecek (durdurana kadar sürer)."
 
 
 @dataclass(frozen=True)
@@ -756,6 +767,8 @@ class AutopilotResult:
     #: CODE_PAUSED`) — kullanıcı durdurma veya "iş kalmadı" bu alanı DEĞİŞTİRMEZ.
     paused: bool = False
     stop_reason: Optional[str] = None
+    #: `stay_running=True` iken "iş yok" yüzünden kaç kez beklendi (yeniden kontrol turu).
+    idle_waits: int = 0
 
     def _absorb_prep(self, kind: Optional[str]) -> None:
         if kind == PREP_CRAWLED:
@@ -866,6 +879,7 @@ def run_autopilot(
     should_stop: Optional[Callable[[], bool]] = None,
     on_event: Optional[AutopilotEventCallback] = None,
     monotonic: Callable[[], float] = time.monotonic,
+    stay_running: bool = True,
 ) -> AutopilotResult:
     """Otopilot'un TEK çalıştırması: ön kontrol, sonra keşif → tara → hazırla → gönder,
     sırayla ve tekrar tekrar.
@@ -874,8 +888,15 @@ def run_autopilot(
     ile seçilir (testler/çağıranlar açıkça bir liste — boş olabilir — vererek bunu atlayabilir).
 
     Durma sebepleri (bkz. modül docstring'i): ön koşullardan biri eksik (hiç başlamaz),
-    yapılacak iş kalmadı ("Bugünlük iş bitti"), `should_stop()` True döndü, ya da acil
-    durdur/güvenlik freni açıldı (`AutopilotResult.paused=True`).
+    `should_stop()` True döndü, acil durdur/güvenlik freni açıldı
+    (`AutopilotResult.paused=True`) ya da — YALNIZCA `stay_running=False` ise — yapılacak iş
+    kalmadı ("Bugünlük iş bitti").
+
+    `stay_running=True` (varsayılan): iş kalmayınca fonksiyon DÖNMEZ; `STAGE_IDLE` olayı
+    yayar, `IDLE_RECHECK_SECONDS` kadar (30 sn'lik dilimlerle, `sleeper` ile, her dilimden sonra
+    `should_stop()` kontrol edilerek) bekler ve döngüyü yeniden başlatır — gözetimsiz bir bilgisayar
+    gece boyunca çalışmaya devam eder. Ön kontrol, acil durdur ve `should_stop()` kuralları
+    değişmez. `stay_running=False`: eski tek seferlik davranış (iş bitince döner).
 
     **Gönderim HER ZAMAN otomatik moddadır (`MODE_AUTO`)** — genel `send_mode` ayarı (Onay
     Kuyruğu sekmesinin "Gönderimi başlat" düğmesinin kullandığı ayar) buradan ETKİLENMEZ, iki
@@ -1024,6 +1045,20 @@ def run_autopilot(
             # olarak geçer.
             sleeper(window.wait_seconds + 1)
             continue
+
+        if stay_running:
+            message = f"{IDLE_WAITING_MESSAGE} ({send_stop_reason})"
+            logger.info(message)
+            _emit(on_event, STAGE_IDLE, message)
+            result.idle_waits += 1
+            waited = 0.0
+            while waited < IDLE_RECHECK_SECONDS:
+                if should_stop is not None and should_stop():
+                    break
+                sleeper(IDLE_WAIT_SLICE_SECONDS)
+                waited += IDLE_WAIT_SLICE_SECONDS
+            last_blocked_reason = None
+            continue  # başa dön: durdurma/acil durdur kontrolü + yeniden değerlendirme
 
         result.stop_reason = f"{IDLE_MESSAGE_PREFIX} — {send_stop_reason}"
         _emit(on_event, STAGE_IDLE, result.stop_reason)
