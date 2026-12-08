@@ -39,6 +39,7 @@ from src.core.models import EmailReply, utcnow
 from src.core.settings import KEY_INBOX_CHECK_MINUTES, get_setting
 from src.cv_builder.profile_loader import MasterProfile, load_profile
 from src.ui.empty_state import REPLIES_EMPTY_TEXT, should_show_empty_hint
+from src.ui.empty_state_widget import EmptyStateWidget
 from src.ui.jobs import CheckInboxJobResult, check_inbox_job
 from src.ui.icons import set_icon
 from src.ui.replies_data import (
@@ -106,8 +107,7 @@ class RepliesTab(QWidget):
         self._proxy = ReplyCategoryProxy(self)
         self._proxy.setSourceModel(self._model)
 
-        self._empty_label = QLabel(REPLIES_EMPTY_TEXT, self)
-        self._empty_label.setWordWrap(True)
+        self._empty_label = EmptyStateWidget("Henüz cevap yok", REPLIES_EMPTY_TEXT, "tab_replies", parent=self)
 
         self._table = QTableView(self)
         self._table.setModel(self._proxy)

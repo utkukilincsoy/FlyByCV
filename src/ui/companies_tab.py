@@ -32,6 +32,7 @@ from src.core.settings import CV_MODE_OWN_PDF, KEY_CV_MODE, get_setting
 from src.cv_builder.own_cv import has_own_cv
 from src.cv_builder.profile_loader import load_profile
 from src.ui.empty_state import COMPANIES_EMPTY_TEXT, should_show_empty_hint
+from src.ui.empty_state_widget import EmptyStateWidget
 from src.ui.companies_model import CompanySearchProxy, CompanyTableModel
 from src.ui.company_data import FILTER_OPTIONS, ids_missing_email, ids_ready_for_application, load_company_rows
 from src.ui.dialogs import AddCompanyDialog, CompanyDetailDialog, ImportReportDialog
@@ -97,8 +98,10 @@ class CompaniesTab(QWidget):
         self._proxy = CompanySearchProxy(self)
         self._proxy.setSourceModel(self._model)
 
-        self._empty_label = QLabel(COMPANIES_EMPTY_TEXT, self)
-        self._empty_label.setWordWrap(True)
+        self._empty_label = EmptyStateWidget(
+            "Henüz şirket yok", COMPANIES_EMPTY_TEXT, "empty", "Şirket ekle", self
+        )
+        self._empty_label.action_button.clicked.connect(self._add_button.click)
 
         self._table = QTableView(self)
         self._table.setModel(self._proxy)

@@ -47,6 +47,7 @@ from src.sender.rate_limiter import can_send_now
 from src.sender.smtp_sender import resolve_identity
 from src.sender.worker import EVENT_FAILED, EVENT_SENT
 from src.ui.empty_state import QUEUE_EMPTY_TEXT, should_show_empty_hint
+from src.ui.empty_state_widget import EmptyStateWidget
 from src.ui.icons import set_icon
 from src.ui.jobs import QueueRunJobResult, SendJobResult, queue_run_job, send_one_job
 from src.ui.queue_data import (
@@ -153,8 +154,7 @@ class QueueTab(QWidget):
         self._proxy.setSourceModel(self._model)
         self._search_edit.textChanged.connect(self._on_search_changed)
 
-        self._empty_label = QLabel(QUEUE_EMPTY_TEXT, self)
-        self._empty_label.setWordWrap(True)
+        self._empty_label = EmptyStateWidget("Onay kuyruğu boş", QUEUE_EMPTY_TEXT, "send", parent=self)
 
         self._table = QTableView(self)
         self._table.setModel(self._proxy)

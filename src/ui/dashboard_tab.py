@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 from sqlalchemy.engine import Engine
 
 from src.core.db import get_session
+from src.ui.empty_state_widget import EmptyStateWidget
 from src.ui.export_data import EXPORT_PERSONAL_DATA_WARNING, default_export_path, write_history_csv
 from src.ui.dashboard_data import (
     EMPTY_STATE_TEXT,
@@ -54,8 +55,7 @@ class DashboardTab(QWidget):
         self._export_button = QPushButton("Dışa aktar (CSV)", self)
         self._export_button.clicked.connect(self.export_csv)
 
-        self._empty_label = QLabel(EMPTY_STATE_TEXT, self)
-        self._empty_label.setWordWrap(True)
+        self._empty_label = EmptyStateWidget("Henüz veri yok", EMPTY_STATE_TEXT, "tab_dashboard", parent=self)
 
         self._companies_box, self._companies_label = _section("Şirketler", self)
         self._status_box, self._status_label = _section("Başvuru durumu", self)

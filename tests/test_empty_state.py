@@ -45,3 +45,16 @@ def test_companies_hint_hidden_with_rows(qtbot, engine, tmp_path) -> None:
     qtbot.addWidget(tab)
     tab.show()
     assert not tab._empty_label.isVisible()
+
+
+def test_empty_state_widget_shows_title_text_and_action(qtbot):
+    from src.ui.empty_state_widget import EmptyStateWidget
+
+    widget = EmptyStateWidget("Başlık", "Açıklama metni", "empty", "Ekle")
+    qtbot.addWidget(widget)
+    assert widget.title() == "Başlık"
+    assert widget.text() == "Açıklama metni"
+    assert widget.action_button is not None
+    assert widget.action_button.text() == "Ekle"
+    assert widget.action_button.property("class") == "primary"
+    assert EmptyStateWidget("a", "b").action_button is None
