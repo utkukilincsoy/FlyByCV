@@ -19,8 +19,8 @@ from typing import Optional
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QApplication,
+    QFrame,
     QGridLayout,
-    QGroupBox,
     QHBoxLayout,
     QLabel,
     QMessageBox,
@@ -44,7 +44,6 @@ from src.ui.autopilot_data import (
     TEST_MODE_BANNER_TEXT,
     build_readiness_items,
     format_log_line,
-    format_readiness_lines,
     format_real_send_confirm_text,
     format_source_preview,
     format_stage_text,
@@ -52,7 +51,7 @@ from src.ui.autopilot_data import (
     format_stop_reason_text,
 )
 from src.ui.companies_tab import CompaniesTab
-from src.ui.icons import ICON_ON_FILLED, set_icon
+from src.ui.icons import ICON_ON_FILLED, get_icon, set_icon
 from src.ui.jobs import AutopilotRunJobResult, autopilot_run_job
 from src.ui.queue_data import format_countdown
 from src.ui.queue_tab import QueueTab
@@ -126,11 +125,16 @@ class AutopilotTab(QWidget):
         stats_grid = QGridLayout()
         self._stat_value_labels: list[QLabel] = []
         for index, title in enumerate(STAT_TITLES):
-            box = QGroupBox(title, self)
+            box = QFrame(self)
+            box.setProperty("class", "card")
+            title_label = QLabel(title, box)
+            title_label.setProperty("class", "secondary")
             value_label = QLabel("—", box)
             value_label.setAlignment(Qt.AlignCenter)
             value_label.setStyleSheet(_STAT_VALUE_STYLE)
             box_layout = QVBoxLayout(box)
+            box_layout.setSpacing(4)
+            box_layout.addWidget(title_label)
             box_layout.addWidget(value_label)
             stats_grid.addWidget(box, index // 4, index % 4)
             self._stat_value_labels.append(value_label)
@@ -142,8 +146,9 @@ class AutopilotTab(QWidget):
         self._stop_reason_label = QLabel(DEFAULT_STOP_REASON_TEXT, self)
         self._stop_reason_label.setWordWrap(True)
 
-        self._readiness_label = QLabel(self)
-        self._readiness_label.setStyleSheet(_PREVIEW_STYLE)
+        self._readiness_box = QVBoxLayout()
+        self._readiness_box.setSpacing(2)
+        self._readiness_rows: list[tuple[QLabel, QLabel]] = []
 
         self._log_view = QPlainTextEdit(self)
         self._log_view.setReadOnly(True)
@@ -152,7 +157,7 @@ class AutopilotTab(QWidget):
         layout = QVBoxLayout(self)
         layout.addWidget(self._test_mode_banner)
         layout.addLayout(button_row)
-        layout.addWidget(self._readiness_label)
+        layout.addLayout(self._readiness_box)
         layout.addWidget(self._source_preview_label)
         layout.addLayout(stats_grid)
         layout.addWidget(self._stop_reason_label)
@@ -174,10 +179,26 @@ class AutopilotTab(QWidget):
             stats = load_autopilot_stats(session)
             readiness = build_readiness_items(session, self._profile_path)
 
-        self._readiness_label.setText(format_readiness_lines(readiness))
+        self._show_readiness(readiness)
         self._test_mode_banner.setVisible(test_mode)
         for label, value in zip(self._stat_value_labels, format_stat_values(stats)):
             label.setText(value)
+
+    def _show_readiness(self, items: list) -> None:
+        """Hazırlık satırları: tamam için check-ok, eksik için check-fail ikonu + ipucu."""
+        while len(self._readiness_rows) < len(items):
+            row = QHBoxLayout()
+            icon_label = QLabel(self)
+            text_label = QLabel(self)
+            text_label.setWordWrap(True)
+            row.addWidget(icon_label)
+            row.addWidget(text_label, 1)
+            self._readiness_box.addLayout(row)
+            self._readiness_rows.append((icon_label, text_label))
+        for (icon_label, text_label), item in zip(self._readiness_rows, items):
+            icon_label.setPixmap(get_icon("check-ok" if item.ok else "check-fail", "#15803d" if item.ok else "#b91c1c").pixmap(16, 16))
+            text_label.setText(item.label if item.ok else f"{item.label} — {item.hint}")
+            text_label.setStyleSheet(_PREVIEW_STYLE if item.ok else _PREVIEW_WARNING_STYLE)
 
     def refresh_source_preview(self) -> None:
         """Kaynak özeti + (Places açıksa) maliyet önizlemesi. 5 sn'lik sayaç zamanlayıcısından

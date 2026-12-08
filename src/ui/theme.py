@@ -53,7 +53,7 @@ CARD_PADDING = 12
 
 _QSS_TEMPLATE = """
 QWidget {{ font-size: {font}px; }}
-QPushButton, QToolButton, QTabBar::tab, QHeaderView::section {{ text-transform: none; }}
+QPushButton, QToolButton, QTabBar::tab, QHeaderView::section, QGroupBox {{ text-transform: none; }}
 QPushButton {{ margin: 0px; padding: 0px {sp2}px; }}
 QPushButton[class="primary"] {{
   background-color: {primary}; color: {on_filled}; border: 1px solid {primary};

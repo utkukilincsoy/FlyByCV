@@ -341,3 +341,17 @@ def test_start_with_places_off_shows_no_places_confirmation(qtbot, engine, monke
     tab._on_start()
 
     assert len(started) == 1
+
+
+def test_autopilot_tab_readiness_rows_have_icons_and_stats_are_cards(qtbot, engine):
+    tab, _, _ = _make_tab(qtbot, engine)
+
+    assert len(tab._readiness_rows) == 5
+    for icon_label, text_label in tab._readiness_rows:
+        assert not icon_label.pixmap().isNull()
+        assert text_label.text()
+    ok_styles = {text.styleSheet() for _, text in tab._readiness_rows}
+    assert "color: gray;" in ok_styles
+    assert any("#b91c1c" in style for style in ok_styles)
+    assert len(tab._stat_value_labels) == 7
+    assert tab._stat_value_labels[0].parent().property("class") == "card"
