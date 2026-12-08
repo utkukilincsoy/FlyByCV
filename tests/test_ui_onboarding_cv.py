@@ -107,18 +107,18 @@ def test_cv_page_is_registered():
     assert PAGE_FACTORIES[od.PAGE_CV] is CvPage
 
 
-def test_fresh_install_recommends_and_preselects_own_pdf_and_hides_the_editors(
+def test_fresh_install_recommends_and_preselects_ats_and_shows_the_editors(
     qtbot, engine, profile_path
 ):
     wizard = _make_wizard(qtbot, engine, profile_path)
     page = _page(wizard)
     combo = page.cv_group.cv_mode_combo
 
-    assert combo.currentData() == CV_MODE_OWN_PDF
-    assert combo.itemText(combo.findData(CV_MODE_OWN_PDF)).endswith("(önerilen)")
-    assert "önerilen" not in combo.itemText(combo.findData(CV_MODE_ATS))
-    assert page.editors_box.isHidden() is True
-    assert page.cv_group.own_cv_row_widget.isHidden() is False
+    assert combo.currentData() == CV_MODE_ATS
+    assert combo.itemText(combo.findData(CV_MODE_ATS)).endswith("(önerilen)")
+    assert "önerilen" not in combo.itemText(combo.findData(CV_MODE_OWN_PDF))
+    assert page.editors_box.isHidden() is False
+    assert page.cv_group.own_cv_row_widget.isHidden() is True
 
 
 def test_ats_mode_shows_the_profile_editors_with_the_existing_items(qtbot, engine, profile_path):
