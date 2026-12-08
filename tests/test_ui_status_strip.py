@@ -187,3 +187,21 @@ def test_read_progress_text_is_read_only(session):
 
     text = read_progress_text(session, clock=lambda: datetime(2026, 1, 5, 11, 0))
     assert text.startswith("Bugün 0/")
+
+
+def test_badges_are_pills_with_icons_and_unchanged_text(qtbot, engine, session):
+    strip = StatusStrip(engine)
+    qtbot.addWidget(strip)
+
+    assert TEST_MODE_ON_STYLE in strip._test_mode_label.styleSheet()
+    for label in (strip._test_mode_label, strip._send_mode_label, strip._progress_label, strip._paused_label):
+        assert "border-radius" in label.styleSheet()
+        assert not strip._badge_icons[label].pixmap().isNull()
+    assert strip._test_mode_label.text() == TEST_MODE_ON_TEXT
+    assert strip._stop_button.property("class") == "danger"
+
+    set_setting(session, KEY_SENDING_PAUSED, True)
+    session.commit()
+    strip.refresh()
+    assert "#C62828" in strip._paused_label.styleSheet()
+    assert strip._stop_button.property("class") == ""

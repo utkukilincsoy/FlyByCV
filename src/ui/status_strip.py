@@ -22,6 +22,7 @@ from sqlmodel import Session
 from src.autopilot.runner import AutopilotStats, load_autopilot_stats
 from src.core.db import get_session
 from src.core.timeutil import now_istanbul
+from src.ui.icons import get_icon
 from src.core.settings import (
     KEY_PAUSE_REASON,
     KEY_SEND_MODE,
@@ -57,6 +58,18 @@ STOP_BUTTON_CONFIRM_TEXT = (
     "Acil durdurmayı kaldırmak istediğinize emin misiniz? Kaldırılırsa gönderim (manuel/"
     "otomatik) tekrar mümkün olur."
 )
+
+
+# Pill (hap) rozet görünümü: mevcut stil sabitlerinin ÜSTÜNE eklenir, onları değiştirmez.
+PILL_EXTRA = " border-radius: 12px; padding: 4px 12px 4px 30px;"
+SEND_MODE_PILL_STYLE = "background-color: #DBEAFE; color: #1E3A8A; font-weight: bold;"
+PROGRESS_PILL_STYLE = "background-color: #E5E7EB; color: #111827; font-weight: bold;"
+PAUSED_ON_PILL_STYLE = "background-color: #FEE2E2; "
+PAUSED_OFF_PILL_STYLE = "background-color: #DCFCE7; color: #15803d; font-weight: bold;"
+
+
+def format_pill_style(base: str) -> str:
+    return base + PILL_EXTRA
 
 
 @dataclass(frozen=True)
@@ -133,6 +146,20 @@ def format_stop_button_style(info: StatusInfo) -> str:
     return STOP_BUTTON_DEACTIVATE_STYLE if info.sending_paused else STOP_BUTTON_ACTIVATE_STYLE
 
 
+class _PillLabel(QLabel):
+    """Sol iç kenarında küçük bir ikon taşıyan etiket (metin `text()` ile aynen okunur)."""
+
+    def __init__(self, parent: QWidget) -> None:
+        super().__init__(parent)
+        self.icon_label = QLabel(self)
+        self.icon_label.setStyleSheet("background: transparent; padding: 0px;")
+        self.icon_label.resize(14, 14)
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 (Qt adı)
+        super().resizeEvent(event)
+        self.icon_label.move(10, (self.height() - self.icon_label.height()) // 2)
+
+
 class StatusStrip(QWidget):
     """Pencerenin en üstünde, her zaman görünür durum şeridi.
 
@@ -153,15 +180,21 @@ class StatusStrip(QWidget):
         super().__init__(parent)
         self._engine = engine
 
-        self._test_mode_label = QLabel(self)
-        self._send_mode_label = QLabel(self)
-        self._paused_label = QLabel(self)
-        self._progress_label = QLabel(self)
+        self._test_mode_label = _PillLabel(self)
+        self._send_mode_label = _PillLabel(self)
+        self._paused_label = _PillLabel(self)
+        self._progress_label = _PillLabel(self)
         self._stop_button = QPushButton(self)
+        self._stop_button.setProperty("class", "danger")
+        self._badge_icons = {
+            label: label.icon_label
+            for label in (self._test_mode_label, self._send_mode_label, self._progress_label, self._paused_label)
+        }
         self._stop_button.clicked.connect(self._on_stop_button_clicked)
 
         layout = QHBoxLayout(self)
-        layout.addWidget(self._test_mode_label, 1)
+        layout.addWidget(self._test_mode_label)
+        layout.addStretch(1)
         layout.addWidget(self._send_mode_label)
         layout.addWidget(self._progress_label)
         layout.addWidget(self._paused_label)
@@ -190,12 +223,35 @@ class StatusStrip(QWidget):
 
         self._progress_label.setText(progress)
         self._test_mode_label.setText(format_test_mode_text(info))
-        self._test_mode_label.setStyleSheet(format_test_mode_style(info))
+        self._test_mode_label.setStyleSheet(format_pill_style(format_test_mode_style(info)))
         self._send_mode_label.setText(format_send_mode_text(info))
+        self._send_mode_label.setStyleSheet(format_pill_style(SEND_MODE_PILL_STYLE))
+        self._progress_label.setStyleSheet(format_pill_style(PROGRESS_PILL_STYLE))
         self._paused_label.setText(format_paused_text(info))
-        self._paused_label.setStyleSheet(format_paused_style(info))
+        if info.sending_paused:
+            paused_style = PAUSED_ON_PILL_STYLE + format_paused_style(info)
+        else:
+            paused_style = PAUSED_OFF_PILL_STYLE
+        self._paused_label.setStyleSheet(format_pill_style(paused_style))
         self._stop_button.setText(format_stop_button_text(info))
         self._stop_button.setStyleSheet(format_stop_button_style(info))
+        # ACİL DURDUR kırmızı dolu (danger) kalır; kaldırma modunda nötr/outlined.
+        self._stop_button.setProperty("class", "" if info.sending_paused else "danger")
+        self._stop_button.style().unpolish(self._stop_button)
+        self._stop_button.style().polish(self._stop_button)
+        self._set_badge_icons(info)
+
+    def _set_badge_icons(self, info: StatusInfo) -> None:
+        test_icon = ("check-ok", "#000000") if info.test_mode else ("warning", "#FFFFFF")
+        paused_icon = ("stop", "#C62828") if info.sending_paused else ("check-ok", "#15803D")
+        for label, (key, color) in (
+            (self._test_mode_label, test_icon),
+            (self._send_mode_label, ("send", "#1E3A8A")),
+            (self._progress_label, ("tab_queue", "#111827")),
+            (self._paused_label, paused_icon),
+        ):
+            icon = get_icon(key, color)
+            self._badge_icons[label].setPixmap(icon.pixmap(14, 14))
 
     def _on_stop_button_clicked(self) -> None:
         try:
