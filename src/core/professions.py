@@ -55,6 +55,9 @@ _KNOWN_OSM_TAGS: frozenset[str] = frozenset(
         "tourism=hotel",
         "shop=interior_decoration",
         "craft=gardener",
+        "healthcare=psychotherapist",
+        "healthcare=counselling",
+        "healthcare=dentist",
     }
 )
 

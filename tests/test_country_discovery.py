@@ -181,3 +181,10 @@ def test_city_queue_validation_rejects_unknown_duplicate_and_first_city():
     assert any("Bilinmeyen şehir kodu (sıra)" in e for e in errors)
     assert any("birden fazla" in e for e in errors)
     assert any("İlk şehir sıranın içinde" in e for e in errors)
+
+
+def test_psychology_and_dentistry_packs_search_by_their_osm_tags():
+    presets = load_profession_presets()
+    assert presets["psikoloji"].osm_tags == ["healthcare=psychotherapist", "healthcare=counselling"]
+    assert presets["dis_hekimligi"].osm_tags == ["healthcare=dentist"]
+    assert not presets["psikoloji"].technical and not presets["dis_hekimligi"].technical

@@ -1,0 +1,39 @@
+{
+  "id": "dis_hekimligi",
+  "name_tr": "Diş Hekimliği",
+  "technical": false,
+  "search_queries_tr": [
+    "diş kliniği",
+    "diş hekimliği merkezi",
+    "ağız ve diş sağlığı kliniği",
+    "diş polikliniği",
+    "implant ve estetik diş merkezi"
+  ],
+  "company_types": [
+    "Diş kliniği/hekimliği merkezi",
+    "Ağız ve diş sağlığı polikliniği",
+    "Diş laboratuvarı",
+    "Ağız sağlığı ürünleri şirketi"
+  ],
+  "default_mail_templates": {
+    "job": {
+      "subject": "{ad_soyad} – diş hekimliği Pozisyonu Başvurusu",
+      "body": "Merhaba,\n\nBen {ad_soyad}, {okul} {bolum} mezunuyum. {sirket_adi} bünyesinde diş hekimliği alanında değerlendirilebileceğim açık bir pozisyon olup olmadığını öğrenmek isterim. Özgeçmişimi ekte bulabilirsiniz.\n\nSaygılarımla,\n{ad_soyad}"
+    },
+    "internship": {
+      "subject": "{ad_soyad} – diş hekimliği Staj Başvurusu",
+      "body": "Merhaba,\n\nBen {ad_soyad}, {okul} {bolum} öğrencisiyim. {sirket_adi} bünyesinde diş hekimliği alanında staj imkânı olup olmadığını öğrenmek isterim. Özgeçmişimi ekte bulabilirsiniz.\n\nSaygılarımla,\n{ad_soyad}"
+    },
+    "volunteer_internship": {
+      "subject": "{ad_soyad} – Gönüllü Staj Talebi",
+      "body": "Merhaba,\n\nBen {ad_soyad}, {okul} {bolum} öğrencisiyim. {sirket_adi} bünyesinde diş hekimliği alanında gönüllü (karşılıksız) staj yapma imkânım olup olmadığını öğrenmek isterim. Uygun olduğunuz bir tarih aralığı varsa memnuniyetle değerlendiririm. Özgeçmişimi ekte bulabilirsiniz.\n\nSaygılarımla,\n{ad_soyad}"
+    },
+    "part_time": {
+      "subject": "{ad_soyad} – diş hekimliği Yarı Zamanlı Pozisyon Başvurusu",
+      "body": "Merhaba,\n\nBen {ad_soyad}, {okul} {bolum} öğrencisiyim. {sirket_adi} bünyesinde diş hekimliği alanında yarı zamanlı (part-time) çalışabileceğim bir pozisyon olup olmadığını öğrenmek isterim. Özgeçmişimi ekte bulabilirsiniz.\n\nSaygılarımla,\n{ad_soyad}"
+    }
+  },
+  "osm_tags": [
+    "healthcare=dentist"
+  ]
+}

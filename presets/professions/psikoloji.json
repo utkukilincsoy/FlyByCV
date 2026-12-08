@@ -1,0 +1,40 @@
+{
+  "id": "psikoloji",
+  "name_tr": "Psikoloji",
+  "technical": false,
+  "search_queries_tr": [
+    "psikolog",
+    "psikoloji danışmanlık merkezi",
+    "psikoterapi merkezi",
+    "klinik psikoloji",
+    "çocuk ve ergen psikolojisi"
+  ],
+  "company_types": [
+    "Psikoloji danışmanlık merkezi",
+    "Psikoterapi/klinik psikoloji merkezi",
+    "Kurumsal psikoloji ve İK danışmanlığı",
+    "Eğitim/rehberlik merkezi"
+  ],
+  "default_mail_templates": {
+    "job": {
+      "subject": "{ad_soyad} – psikoloji Pozisyonu Başvurusu",
+      "body": "Merhaba,\n\nBen {ad_soyad}, {okul} {bolum} mezunuyum. {sirket_adi} bünyesinde psikoloji alanında değerlendirilebileceğim açık bir pozisyon olup olmadığını öğrenmek isterim. Özgeçmişimi ekte bulabilirsiniz.\n\nSaygılarımla,\n{ad_soyad}"
+    },
+    "internship": {
+      "subject": "{ad_soyad} – psikoloji Staj Başvurusu",
+      "body": "Merhaba,\n\nBen {ad_soyad}, {okul} {bolum} öğrencisiyim. {sirket_adi} bünyesinde psikoloji alanında staj imkânı olup olmadığını öğrenmek isterim. Özgeçmişimi ekte bulabilirsiniz.\n\nSaygılarımla,\n{ad_soyad}"
+    },
+    "volunteer_internship": {
+      "subject": "{ad_soyad} – Gönüllü Staj Talebi",
+      "body": "Merhaba,\n\nBen {ad_soyad}, {okul} {bolum} öğrencisiyim. {sirket_adi} bünyesinde psikoloji alanında gönüllü (karşılıksız) staj yapma imkânım olup olmadığını öğrenmek isterim. Uygun olduğunuz bir tarih aralığı varsa memnuniyetle değerlendiririm. Özgeçmişimi ekte bulabilirsiniz.\n\nSaygılarımla,\n{ad_soyad}"
+    },
+    "part_time": {
+      "subject": "{ad_soyad} – psikoloji Yarı Zamanlı Pozisyon Başvurusu",
+      "body": "Merhaba,\n\nBen {ad_soyad}, {okul} {bolum} öğrencisiyim. {sirket_adi} bünyesinde psikoloji alanında yarı zamanlı (part-time) çalışabileceğim bir pozisyon olup olmadığını öğrenmek isterim. Özgeçmişimi ekte bulabilirsiniz.\n\nSaygılarımla,\n{ad_soyad}"
+    }
+  },
+  "osm_tags": [
+    "healthcare=psychotherapist",
+    "healthcare=counselling"
+  ]
+}
